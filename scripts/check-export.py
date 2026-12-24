@@ -39,7 +39,7 @@ for path, parser in pages.items():
             anchors+=1
             other=pages.get(u.path.rstrip('/') or '/') if u.path else parser
             if other and unquote(u.fragment) not in other.ids: errors.append(f'{path}: missing anchor {val}')
-print(f"Reference routes: {len(manifest['reference'])}; total routes: {len(manifest['all'])}; present: {len(pages)}")
+print(f"Total routes: {len(manifest['all'])}; present: {len(pages)}")
 print(f'Local link occurrences checked: {links}; assets: {assets}; anchors: {anchors}')
 if errors:
     print('\n'.join(errors)); sys.exit(1)

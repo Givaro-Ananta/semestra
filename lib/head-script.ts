@@ -1,0 +1,2 @@
+// Tema dan tingkat gerak dipasang sebelum halaman digambar agar tidak berkedip
+export const headScript="(function(r,t,m){try{t=localStorage.getItem('semestra-dark');m=localStorage.getItem('semestra-motion')}catch(e){}if(t==='true')r.classList.add('theme-dark');r.dataset.motion=m==='\"full\"'?'full':m==='\"calm\"'||matchMedia('(prefers-reduced-motion: reduce)').matches?'calm':'full'})(document.documentElement)";

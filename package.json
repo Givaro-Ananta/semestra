@@ -6,7 +6,9 @@
     "dev": "node scripts/dev.mjs",
     "build": "next build",
     "start": "next start",
-    "export:android": "node scripts/export-android.mjs"
+    "export:android": "node scripts/export-android.mjs",
+    "admin": "node scripts/admin.mjs",
+    "notifikasi": "node scripts/telegram.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

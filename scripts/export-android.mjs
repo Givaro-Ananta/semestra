@@ -11,13 +11,8 @@ const nativeRequire = createRequire(import.meta.url);
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const dataURL = (file, type) => 'data:'+type+';base64,'+fs.readFileSync(path.join(root,file)).toString('base64');
 const assets = {};
-const types = {'.webp':'image/webp','.png':'image/png','.mp4':'video/mp4'};
-for (const dir of ['images','media']) {
-  for (const name of fs.readdirSync(path.join(root,'public',dir))) {
-    const type = types[path.extname(name)];
-    if(type && !(dir==='images' && name.startsWith('semestra-'))) assets['/'+dir+'/'+name] = dataURL('public/'+dir+'/'+name,type);
-  }
-}
+for (const file of ['/images/whatsapp-admin-qr.png']) assets[file] = dataURL('public'+file,'image/png');
+assets['/guidebook-semestra-studio.pdf'] = dataURL('public/guidebook-semestra-studio.pdf','application/pdf');
 
 const fontDir = 'node_modules/@fontsource-variable/manrope';
 const fonts = read(fontDir+'/index.css').replace(/url\(\.\/files\/([^\)]+)\)/g,(_,file)=>'url('+dataURL(fontDir+'/files/'+file,'font/woff2')+')');
@@ -40,19 +35,14 @@ module.exports=function Link({href,children,prefetch,replace,scroll,onClick,...p
 };
 `);
 
-const appFiles = ['lib/content.ts','lib/checkout.ts',...fs.readdirSync(path.join(root,'components')).filter(f=>f.endsWith('.tsx')).map(f=>'components/'+f)];
+const appFiles = ['lib/head-script.ts','lib/content.ts','lib/assistant.ts','lib/checkout.ts','lib/order-view.ts',...fs.readdirSync(path.join(root,'components')).filter(f=>f.endsWith('.tsx')).map(f=>'components/'+f)];
 for(const id of appFiles) {
   let source = read(id);
-  if(id==='components/qris-checkout.tsx') {
-    source=read('scripts/offline/qris-checkout.tsx').replaceAll('../../lib/','../lib/');
-  }
-  if(id==='lib/content.ts') {
-    source=source.replace("'/images/'+name+'.webp'","assets['/images/'+name+'.webp']");
-  }
   if(id==='components/commerce.tsx') {
     source=source.replace('src="/images/whatsapp-admin-qr.png"','src={assets["/images/whatsapp-admin-qr.png"]}')
       .replace('href={path}','href={"#"+path}');
   }
+  if(id==='components/shared.tsx') source=source.replace('href="/guidebook-semestra-studio.pdf"','href={assets["/guidebook-semestra-studio.pdf"]}');
   if(id==='components/editorial.tsx') {
     source=source.replace('window.location.search','window.location.hash.split("?")[1] || ""');
   }
@@ -87,6 +77,7 @@ const load = loader(factories,assets,nativeRequire);
 const React = nativeRequire('react');
 const {renderToStaticMarkup}=nativeRequire('react-dom/server');
 const {allRoutes}=load('lib/content.ts');
+const {headScript}=load('lib/head-script.ts');
 const {Provider}=load('components/shared.tsx');
 const {SitePage}=load('components/site-page.tsx');
 function renderRoute(route){
@@ -123,15 +114,15 @@ function App(){
    document.addEventListener('click',anchor);
    return ()=>{window.removeEventListener('hashchange',changed);document.removeEventListener('click',anchor);};
  },[]);
- React.useEffect(()=>{document.title=route.path==='/'?'Semestra Studio | Jasa digital untuk mahasiswa dan UMKM':route.title+' | Semestra Studio';},[route]);
+ React.useEffect(()=>{document.title=route.path==='/'?'Semestra Studio | Jasa digital untuk Mahasiswa dan UMKM':route.title+' | Semestra Studio';},[route]);
  return h(Provider,null,h(SitePage,{route}));
 }
 createRoot(document.getElementById('app')).render(h(App));
 `;
 const script='(()=>{const load=('+loader.toString()+')('+registry+','+JSON.stringify(assets)+');'+entry+'})();';
 const safeScript=script.replace(/<\/script/gi,'<\\/script');
-const html='<!doctype html>\n<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Semestra Studio | Jasa digital untuk mahasiswa dan UMKM</title><style>'+css+'</style></head><body><noscript><p class="offline-note">Desain dapat dilihat tanpa internet. Untuk membuka katalog, menu, dan pesanan, buka file ini di browser dengan JavaScript aktif.</p></noscript><div id="app">'+staticHome+'</div><script>'+safeScript+'</script></body></html>';
+const html='<!doctype html>\n<html lang="id"><head><meta charset="utf-8"><meta name="darkreader-lock" content="true"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Semestra Studio | Jasa digital untuk Mahasiswa dan UMKM</title><style>'+css+'</style><script>'+headScript+'</script></head><body><noscript><p class="offline-note">Desain dapat dilihat tanpa internet. Untuk membuka katalog, menu, dan pesanan, buka file ini di browser dengan JavaScript aktif.</p></noscript><div id="app">'+staticHome+'</div><script>'+safeScript+'</script></body></html>';
 const output=path.join(root,'semestra-android.html');
 fs.writeFileSync(output,html);
 fs.writeFileSync(path.join(root,'semestra.html'),html);
-console.log('Saved '+output+' ('+Math.round(Buffer.byteLength(html)/1024)+' KiB) — '+allRoutes.length+' routes');
+console.log('Saved '+output+' ('+Math.round(Buffer.byteLength(html)/1024)+' KiB), '+allRoutes.length+' routes');

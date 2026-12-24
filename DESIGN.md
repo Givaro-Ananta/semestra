@@ -1,7 +1,15 @@
 # Semestra Studio
 
-Jasa digital untuk mahasiswa dan UMKM. Beranda menampilkan jalur ke layanan joki tugas kuliah dan proyek usaha, mengacu pada Katalog 2027.
+Jasa digital untuk mahasiswa dan UMKM. Beranda menampilkan jalur ke layanan untuk mahasiswa dan proyek usaha, mengacu pada Katalog 2027.
 
-**ENERGY 2 / RHYTHM 2 / MOTION 1.** Tipografi Manrope dan garis pemisah mempertahankan gaya editorial Semestra. Palet Petrol & Aqua: deep petrol #07363E untuk teks, panel gelap, dan tombol utama; aqua #32B6A5 untuk identitas, tombol pada panel gelap, serta interaksi; mint #A5D9D2 untuk tindakan di latar terang; dan off-white #F4F7F3 untuk latar. Tautan terang menggunakan teal yang lebih gelap agar terbaca, sedangkan jumlah pesanan nol tampil sebagai teks netral tanpa blok warna. Susunan asimetris menempatkan brief di samping judul, lalu katalog memakai baris yang sejajar agar harga awal mudah dipindai. Jarak antarbagian memisahkan tahap memilih layanan dari tahap menyiapkan kebutuhan. Perubahan warna tombol berlangsung langsung saat tema berubah agar kontras terjaga.
+Tipografi Manrope dan palet Petrol & Aqua. Semua warna diambil dari token di awal `app/globals.css`, termasuk versi mode gelap, jadi komponen tidak menulis kode warna sendiri.
 
-Identitas website menggunakan nama Semestra dalam tipografi. Logo utama yang dipilih adalah Curved S dengan palet Petrol & Aqua. Aset final tanpa teks tersedia di `public/images/semestra-logo-final.png`; versi transparan pratinjau tersedia di `public/images/semestra-logo-final-transparent.png`. Spark dan alternatif palet lainnya tetap tersedia sebagai arsip konsep. Halaman pendukung menggambarkan skenario layanan dengan foto konsep yang sudah tersedia. Formulir brief menghasilkan draf lokal untuk konsultasi.
+Bentuk utama mengikuti logo Curved S: dua sudut melengkung dan dua sudut tegas (`--cut-s`, `--cut-m`, `--cut-l`) pada panel, ikon, tombol, dan formulir. Isi halaman mengalir satu arah dari atas ke bawah, dengan paragraf rata kanan kiri.
+
+Logo di website adalah vektor dari `public/images/semestra-logo-final-transparent.png` (`components/logo.tsx`). Warna logo selalu sama. Di latar gelap, logo diberi alas terang (`--logo-paper`), bukan diganti warnanya. Ikon layanan ada di `components/service-grid.tsx`, dan ilustrasi tiap kategori digambar sebagai vektor di `components/service-scene.tsx`. Kuning `#f2b84b` hanya dipakai di ilustrasi.
+
+Gerak mengambil bentuk pita logo: pita di beranda beriak dan mengikuti kursor, benda di atasnya mengapung, penanda menu meluncur, gambar kartu miring mengikuti kursor, isi halaman muncul berurutan saat digulir, dan ganti tema melebar dari tombolnya (`components/motion.tsx`, `components/hero-scene.tsx`). Ada dua tingkat di `data-motion`: `full`, dan `calm` untuk perangkat yang meminta pengurangan gerak. Tingkat `calm` tetap memudar dan bergeser sedikit tanpa gerak berulang. Pengunjung bisa menggantinya lewat tombol di bagian bawah halaman.
+
+Menu atas berubah menjadi tombol hamburger di bawah 1080 piksel. Tema terang dikunci (`color-scheme: only light` dan `darkreader-lock`) supaya peramban atau ekstensi tidak mengubah warna logo; tema gelap hanya dari tombol situs.
+
+Latar halaman memakai sepuluh bentuk melayang dari potongan logo dengan opasitas 9 sampai 10 persen (`components/backdrop.tsx`). Bentuk itu diam pada tingkat `calm` dan tidak ikut tercetak. Tombol **Tanya** (`components/assistant.tsx`) menetap di kanan bawah. Guidebook PDF, invoice, dan nota memakai palet, sudut, dan font yang sama dengan website.

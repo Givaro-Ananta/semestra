@@ -1,76 +1,18 @@
-import {mkdirSync} from 'node:fs';
-import {join} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
-import {quoteFixedOrder,type CheckoutItem,type CheckoutPayment,type PaymentStatus} from './checkout';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
+import {RequestError} from './guard';
+import {acceptInvoice,log,type InvoiceRow,type OrderRow} from './orders';
+import {all,isSandbox,one,run,transaction} from './store';
+import type {PaymentStatus} from './order-view';
 
-type OrderDetails={items:CheckoutItem[];name:string;phone:string;deadline:string;brief:string};
-type Order={id:string;details:string;total:number;amount:number;status:PaymentStatus;transactionId:string|null;qrUrl:string|null;startedAt:number;checkedAt:number};
+type Payment={id:string;invoiceId:number;amount:number;status:PaymentStatus;transactionId:string|null;qrUrl:string|null;startedAt:number;checkedAt:number};
 type GatewayResponse={status_code?:string;order_id?:string;transaction_id?:string;transaction_status?:string;gross_amount?:string;payment_type?:string;currency?:string;acquirer?:string;fraud_status?:string;actions?:{name:string;method:string;url:string}[]};
 
-export class PaymentError extends Error{
-  constructor(message:string,readonly status:number){super(message)}
-}
-
-export const paymentIdPattern=/^SEM-[a-f0-9]{32}$/;
-const isSandbox=()=>process.env.MIDTRANS_MODE!=='production';
-let database:DatabaseSync|undefined;
-
-function store(){
-  if(database)return database;
-  const directory=process.env.SEMESTRA_DATA_DIR||join(process.cwd(),'.data');
-  mkdirSync(directory,{recursive:true,mode:0o700});
-  const db=new DatabaseSync(join(directory,`orders-${isSandbox()?'sandbox':'production'}.sqlite`));
-  db.exec(`
-    PRAGMA busy_timeout = 4000;
-    PRAGMA journal_mode = WAL;
-    CREATE TABLE IF NOT EXISTS orders (
-      id TEXT PRIMARY KEY, details TEXT NOT NULL, total INTEGER NOT NULL, amount INTEGER NOT NULL,
-      status TEXT NOT NULL DEFAULT 'creating', transactionId TEXT, qrUrl TEXT,
-      createdAt INTEGER NOT NULL, startedAt INTEGER NOT NULL DEFAULT 0, checkedAt INTEGER NOT NULL DEFAULT 0
-    );
-  `);
-  database=db;
-  return db;
-}
-
-function findOrder(id:string){
-  return store().prepare('SELECT * FROM orders WHERE id = ?').get(id) as Order|undefined;
-}
-
-function paymentView(order:Order):CheckoutPayment{
-  const {id,status,total,amount,qrUrl}=order;
-  return {id,status,total,amount,qrUrl:status==='pending'?qrUrl:null,sandbox:isSandbox()};
-}
-
-function asObject(value:unknown){
-  return value&&typeof value==='object'?value as Record<string,unknown>:{};
-}
-
-function requiredText(value:unknown,max:number){
-  return typeof value==='string'&&value.trim().length<=max?value.trim():'';
-}
-
-function parseOrder(value:unknown){
-  const body=asObject(value);
-  const {id,amount,items}=body;
-  if(typeof id!=='string'||!paymentIdPattern.test(id)||typeof amount!=='number'||!Number.isSafeInteger(amount)||amount<1||!Array.isArray(items)||items.length<1||items.length>6){
-    throw new PaymentError('Rencana pesanan tidak valid.',400);
-  }
-  const normalized=items.map(entry=>{
-    const item=asObject(entry);
-    const id=requiredText(item.id,40),offer=requiredText(item.offer,120),qty=item.qty;
-    if(!id||!offer||typeof qty!=='number'||!Number.isInteger(qty)||qty<1||qty>9999)throw new PaymentError('Rincian jasa tidak valid.',400);
-    return {id,offer,qty};
-  });
-  const name=requiredText(body.name,100),phone=requiredText(body.phone,25),deadline=requiredText(body.deadline,10),brief=requiredText(body.brief,3000);
-  if(!name||!/^\+?[0-9][0-9 .()-]{6,23}$/.test(phone)||!deadline||!brief)throw new PaymentError('Periksa nama, nomor WhatsApp, tenggat, dan rincian kebutuhan.',400);
-  const details:OrderDetails={items:normalized,name,phone,deadline,brief};
-  return {id,amount,details};
-}
+const findPayment=(id:string)=>one<Payment>('SELECT * FROM payments WHERE id=?',id);
+const activePayment=(invoiceId:number)=>one<Payment>("SELECT * FROM payments WHERE invoiceId=? AND status IN ('creating','pending')",invoiceId);
 
 function midtransConfig(){
   const key=process.env.MIDTRANS_SERVER_KEY?.trim();
-  if(!key)throw new PaymentError('Pembayaran QRIS menunggu aktivasi Midtrans.',503);
+  if(!key)throw new RequestError('QRIS otomatis belum aktif. Minta QR resmi ke admin lewat WhatsApp.',503);
   return {key,origin:isSandbox()?'https://api.sandbox.midtrans.com':'https://api.midtrans.com'};
 }
 
@@ -84,15 +26,15 @@ async function midtrans(path:string,body?:object){
     });
     return {ok:response.ok,code:response.status,data:await response.json() as GatewayResponse};
   }catch{
-    throw new PaymentError('Midtrans belum merespons. Coba lagi untuk pesanan ini.',502);
+    throw new RequestError('Midtrans belum merespons. Coba lagi untuk pesanan ini.',502);
   }
 }
 
-function verifiedPayment(order:Order,data:GatewayResponse){
-  if(data.order_id!==order.id||data.payment_type!=='qris'||data.currency!=='IDR'||Number(data.gross_amount)!==order.amount||
+function verifiedPayment(payment:Payment,data:GatewayResponse){
+  if(data.order_id!==payment.id||data.payment_type!=='qris'||data.currency!=='IDR'||Number(data.gross_amount)!==payment.amount||
      (data.acquirer&&data.acquirer!=='gopay')||!data.transaction_id||!/^[a-zA-Z0-9-]{8,80}$/.test(data.transaction_id)||
-     (order.transactionId&&data.transaction_id!==order.transactionId)){
-    throw new PaymentError('Rincian transaksi Midtrans tidak cocok dengan tagihan.',502);
+     (payment.transactionId&&data.transaction_id!==payment.transactionId)){
+    throw new RequestError('Rincian transaksi Midtrans tidak cocok dengan tagihan.',502);
   }
   const state=data.transaction_status;
   if(state==='settlement'&&data.status_code==='200'&&(!data.fraud_status||data.fraud_status==='accept'))return 'settlement';
@@ -109,65 +51,82 @@ function qrImage(data:GatewayResponse){
   return `${origin}/v2/qris/${data.transaction_id}/qr-code`;
 }
 
-function recordStatus(order:Order,data:GatewayResponse){
-  const status=verifiedPayment(order,data);
-  const qrUrl=status==='pending'?(order.qrUrl||qrImage(data)):null;
-  store().prepare(`UPDATE orders SET status=?, transactionId=?, qrUrl=?, checkedAt=?
-    WHERE id=? AND (? <> 'pending' OR status IN ('creating','pending'))`)
-    .run(status,data.transaction_id!,qrUrl,Date.now(),order.id,status);
-  return findOrder(order.id)!;
+function recordStatus(payment:Payment,data:GatewayResponse){
+  const status=verifiedPayment(payment,data);
+  const qrUrl=status==='pending'?(payment.qrUrl||qrImage(data)):null;
+  transaction(()=>{
+    const changed=run(`UPDATE payments SET status=?,transactionId=?,qrUrl=?,checkedAt=?
+      WHERE id=? AND status<>'settlement' AND (?<>'pending' OR status IN ('creating','pending'))`,status,data.transaction_id!,qrUrl,Date.now(),payment.id,status);
+    if(!changed||status!=='settlement'||acceptInvoice(payment.invoiceId,'QRIS Midtrans','Sistem Midtrans'))return;
+    // Uang masuk untuk invoice yang sudah lunas atau dibatalkan
+    run("UPDATE payments SET status='review' WHERE id=?",payment.id);
+    if(payment.status!=='review'){
+      const {orderId,number}=one<InvoiceRow>('SELECT * FROM invoices WHERE id=?',payment.invoiceId)!;
+      log(orderId,'Sistem Midtrans',`Perlu ditinjau: pembayaran masuk untuk ${number} yang sudah ditutup. Transaksi ${payment.id}.`);
+    }
+  });
 }
 
-export async function createPayment(input:unknown){
+async function queryStatus(payment:Payment){
+  const {ok,code,data}=await midtrans(`/v2/${payment.id}/status`);
+  if((code===404||data.status_code==='404')&&payment.status==='creating')return;
+  if(!ok||!data.transaction_status)throw new RequestError('Status pembayaran belum bisa dikonfirmasi. Coba lagi.',502);
+  recordStatus(payment,data);
+}
+
+// Paling sering satu pengecekan per 4 detik untuk tiap pembayaran, termasuk saat Midtrans gagal
+async function refresh(payment:Payment){
+  const now=Date.now();
+  if(!run('UPDATE payments SET checkedAt=? WHERE id=? AND checkedAt<?',now,payment.id,now-4000))return;
+  try{await queryStatus(payment)}catch(error){if(!(error instanceof RequestError))throw error}
+}
+
+export async function refreshOrder(orderId:string){
+  if(!process.env.MIDTRANS_SERVER_KEY?.trim())return;
+  const open=all<Payment>("SELECT p.* FROM payments p JOIN invoices i ON i.id=p.invoiceId WHERE i.orderId=? AND p.status IN ('creating','pending')",orderId);
+  for(const payment of open)await refresh(payment);
+}
+
+export async function payInvoice(order:OrderRow,number:string){
   midtransConfig();
-  const {id,amount,details}=parseOrder(input);
-  const serialized=JSON.stringify(details);
-  let order=findOrder(id);
-  if(!order){
-    const quote=quoteFixedOrder(details.items,details.deadline);
-    if(!quote)throw new PaymentError('Periksa tenggat dan pilihan jasa sebelum membuat QRIS.',400);
-    if(amount!==quote.amount)throw new PaymentError('Nominal berubah. Muat ulang checkout dan periksa tagihannya.',409);
-    store().prepare('INSERT INTO orders(id,details,total,amount,createdAt) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
-      .run(id,serialized,quote.total,quote.amount,Date.now());
-    order=findOrder(id)!;
-  }
-  if(order.details!==serialized||order.amount!==amount)throw new PaymentError('Rincian pesanan sudah berubah. Tinjau kembali rencana pesanan.',409);
-  if(order.status!=='creating')return paymentView(order);
+  await refreshOrder(order.id);
+  const invoice=one<InvoiceRow>('SELECT * FROM invoices WHERE number=? AND orderId=?',number,order.id);
+  if(!invoice)throw new RequestError('Invoice tidak ditemukan.',404);
+  if(invoice.status!=='open')throw new RequestError('Invoice ini sudah dibayar atau dibatalkan.',409);
+  if(!activePayment(invoice.id))run('INSERT INTO payments(id,invoiceId,amount,createdAt) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',`SEM-${randomBytes(16).toString('hex')}`,invoice.id,invoice.amount,Date.now());
+  const payment=activePayment(invoice.id)!;
+  if(payment.status!=='creating')return;
 
   const now=Date.now();
-  const claim=store().prepare('UPDATE orders SET startedAt=? WHERE id=? AND status=\'creating\' AND startedAt<?').run(now,id,now-20_000);
-  if(!claim.changes)return paymentView(findOrder(id)!);
+  if(!run("UPDATE payments SET startedAt=? WHERE id=? AND status='creating' AND startedAt<?",now,payment.id,now-20_000))return;
   try{
-    const {ok,code,data}=await midtrans('/v2/charge',{
-      payment_type:'qris',
-      qris:{acquirer:'gopay'},
-      transaction_details:{order_id:id,gross_amount:amount},
-    });
-    if(code===406||data.status_code==='406')return paymentView(await queryStatus(order));
-    if(!ok||data.status_code!=='201'||data.transaction_status!=='pending')throw new PaymentError('Midtrans belum dapat membuat QRIS untuk pesanan ini.',502);
-    return paymentView(recordStatus(order,data));
+    const {ok,code,data}=await midtrans('/v2/charge',{payment_type:'qris',qris:{acquirer:'gopay'},transaction_details:{order_id:payment.id,gross_amount:payment.amount}});
+    if(code===406||data.status_code==='406')return await queryStatus(payment);
+    if(!ok||data.status_code!=='201'||data.transaction_status!=='pending')throw new RequestError('Midtrans belum dapat membuat QRIS untuk pesanan ini.',502);
+    recordStatus(payment,data);
   }finally{
-    store().prepare('UPDATE orders SET startedAt=0 WHERE id=? AND startedAt=?').run(id,now);
+    run('UPDATE payments SET startedAt=0 WHERE id=? AND startedAt=?',payment.id,now);
   }
 }
 
-async function queryStatus(order:Order){
-  const {ok,code,data}=await midtrans(`/v2/${order.id}/status`);
-  if((code===404||data.status_code==='404')&&order.status==='creating')return findOrder(order.id)!;
-  if(!ok||!data.transaction_status)throw new PaymentError('Status pembayaran belum bisa dikonfirmasi. Coba lagi.',502);
-  return recordStatus(order,data);
+// Menutup QRIS yang masih terbuka setelah invoice dibayar manual atau dibatalkan
+export async function closePayments(orderId:string){
+  const open=all<Payment>("SELECT p.* FROM payments p JOIN invoices i ON i.id=p.invoiceId WHERE i.orderId=? AND i.status<>'open' AND p.status IN ('creating','pending')",orderId);
+  for(const payment of open){
+    run("UPDATE payments SET status='cancel',qrUrl=NULL WHERE id=?",payment.id);
+    try{await midtrans(`/v2/${payment.id}/cancel`,{})}catch{/* pembayaran yang tetap masuk ditandai untuk ditinjau */}
+  }
 }
 
-export async function getPayment(id:string){
-  const order=paymentIdPattern.test(id)?findOrder(id):undefined;
-  if(!order)throw new PaymentError('Pesanan tidak ditemukan.',404);
-  if(Date.now()-order.checkedAt<4000)return paymentView(order);
-  return paymentView(await queryStatus(order));
+function signedByMidtrans({order_id,status_code,gross_amount,signature_key}:Record<string,unknown>){
+  const key=process.env.MIDTRANS_SIGNATURE_KEY?.trim()||midtransConfig().key;
+  if([order_id,status_code,gross_amount].some(part=>typeof part!=='string')||typeof signature_key!=='string'||!/^[a-f0-9]{128}$/i.test(signature_key))return false;
+  const expected=createHash('sha512').update(`${order_id}${status_code}${gross_amount}${key}`).digest();
+  return timingSafeEqual(expected,Buffer.from(signature_key,'hex'));
 }
 
-export async function handleMidtransNotification(input:unknown){
-  const {order_id:id}=asObject(input);
-  if(typeof id!=='string'||!paymentIdPattern.test(id))return;
-  const order=findOrder(id);
-  if(order)await queryStatus(order);
+export async function handleMidtransNotification(body:Record<string,unknown>){
+  if(!signedByMidtrans(body))throw new RequestError('Tanda tangan notifikasi tidak valid.',403);
+  const payment=typeof body.order_id==='string'?findPayment(body.order_id):undefined;
+  if(payment)await queryStatus(payment);
 }

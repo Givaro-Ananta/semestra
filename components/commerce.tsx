@@ -1,21 +1,20 @@
 'use client';
 import Link from 'next/link';
-import {useState,FormEvent} from 'react';
-import {adminWhatsAppUrl,services,products,Service,Route} from '../lib/content';
-import {Image,Carousel,PageHead,PriceTable,OrderPicker,useSite} from './shared';
-import {QrisCheckout} from './qris-checkout';
-export function ProductCard({p}:{p:Service}){
- return <article className="product-card"><Link className="image-link" href={'/layanan/'+p.id}><Image name={p.image} alt={'Ilustrasi konsep '+p.title}/></Link><div className="product-meta"><div><p className="small-text">{p.from}</p><h3><Link href={'/layanan/'+p.id}>{p.title}</Link></h3><p>{p.short}</p></div></div><Link className="outline-link" href={'/layanan/'+p.id}>Lihat harga & pesan</Link></article>
+import {useRef,useState,FormEvent} from 'react';
+import {adminWhatsAppUrl,money,services} from '../lib/content';
+import {itemLabel,jakartaDate,offerRow,quoteFixedOrder} from '../lib/checkout';
+import {api,ApiError} from '../lib/order-view';
+import {PageHead,rememberOrder,safeWrite,useSite} from './shared';
+import {ServiceGrid,ServiceIcon} from './service-grid';
+export function Shop(){
+ const [query,setQuery]=useState('');
+ const rows=services.filter(p=>[p.title,p.detail,...p.rows.map(r=>r.name)].join(' ').toLowerCase().includes(query.toLowerCase()));
+ return <section className="page-wrap"><PageHead title="Cari layanan" description="Cari berdasarkan nama jasa, misalnya poster, regresi, atau chatbot."/>
+  <label className="field">Cari layanan<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+  <p className="small-text results-count" role="status">{rows.length} layanan</p>
+  {rows.length?<ServiceGrid items={rows}/>:<div className="empty-state"><h2>Tidak ada layanan yang cocok.</h2><button className="outline-link" onClick={()=>setQuery('')}>Hapus pencarian</button></div>}
+ </section>
 }
-export function Shop({route,embedded=false}:{route:Route;embedded?:boolean}){
- const [query,setQuery]=useState(''),[sort,setSort]=useState('featured');
- const rows=services.filter(p=>[p.title,p.detail,...p.rows.map(r=>r.name)].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title,'id'):0);
- const filter=<div className="filters"><label className="field">Cari layanan<input value={query} placeholder="Contoh: poster, regresi, chatbot" onChange={e=>setQuery(e.target.value)}/></label><label className="field">Urutkan<select value={sort} onChange={e=>setSort(e.target.value)}><option value="featured">Urutan katalog</option><option value="name">Nama A–Z</option></select></label><button className="outline-link" onClick={()=>{setQuery('');setSort('featured')}}>Reset</button></div>;
- const sidebar=route.variant==='left'||route.variant==='right';
- return <section className={embedded?'section-pad':'page-wrap'}>{!embedded&&<PageHead title="Katalog jasa" tag="Katalog 2027" description="Pilih kebutuhanmu. Lihat rincian sub-jasa, harga, durasi, dan ketentuan sebelum menyusun pesanan."/>}{embedded&&<h2 className="subhead">Katalog jasa 2027.</h2>}
- <div className={'catalog-layout '+(sidebar?'has-sidebar '+route.variant:'')}>{sidebar&&<aside>{filter}</aside>}<div className="catalog-main">{!sidebar&&filter}<p className="results-count small-text" role="status">{rows.length} kategori jasa</p>{!rows.length?<div className="empty-state"><h3>Tidak ada jasa yang cocok.</h3><button className="outline-link" onClick={()=>setQuery('')}>Reset pencarian</button></div>:route.variant==='carousel'?<Carousel items={rows} label="katalog" render={p=><ProductCard p={p}/>}/>:<div className="product-grid">{rows.map(p=><ProductCard p={p} key={p.id}/>)}</div>}</div></div></section>
-}
-export function ProductDetail({route}:{route:Route}){const p=products.find(p=>p.id===route.id)??products[0];const service=services.find(s=>s.id===p.serviceId)!;return <section className="page-wrap"><PageHead title={service.title} tag="Katalog" description={service.short}/><div className="detail-layout"><div><Image name={service.image} alt={'Ilustrasi '+service.title} priority/><OrderPicker service={service}/></div><div className="detail-main"><h2>Rincian harga</h2><PriceTable service={service}/><p>Harga final mengikuti penawaran tertulis yang disepakati.</p><Link href={'/layanan/'+service.id} className="text-link">Baca ketentuan lengkap</Link></div></div></section>}
 function OrderFallback({path}:{path:'/cart/'|'/checkout/'}){
  return <div className="empty-state">
   <p>Rencana pesanan diambil dari penyimpanan browser ini.</p>
@@ -25,60 +24,77 @@ function OrderFallback({path}:{path:'/cart/'|'/checkout/'}){
 }
 export function Cart(){
  const {cart,remove,ready}=useSite();
- return <section className="page-wrap"><PageHead title="Rencana pesanan" tag="Katalog" description="Tinjau pilihan jasa yang tersimpan di browser ini."/>
- {!ready?<OrderFallback path="/cart/"/>:cart.length===0?<div className="empty-state"><h2>Belum ada jasa yang dipilih.</h2><Link className="solid-link" href="/products">Jelajahi katalog</Link></div>:<div className="cart-layout"><div className="cart-lines">{cart.map(e=>{const s=services.find(p=>p.id===e.id)!;const row=s.rows.find(r=>r.name===e.offer)!;return <article className="cart-line" key={e.id+e.offer}><Link href={'/layanan/'+s.id}><Image name={s.image} alt={'Ilustrasi '+s.title}/></Link><div><p className="small-text">{s.title}</p><h3>{e.offer}</h3><p className="preserve-lines">{row.price}</p>{(row.price.includes('/slide')||row.price.includes('/halaman'))&&<p>Jumlah: {e.qty} {row.price.includes('/slide')?'slide':'halaman'}</p>}<p className="preserve-lines">{row.time}</p></div><div><Link className="text-link" href={'/layanan/'+s.id}>Ubah</Link><button className="text-button" onClick={()=>remove(e.id,e.offer)} aria-label={'Hapus '+e.offer}>Hapus</button></div></article>})}</div><aside className="summary"><h2>{cart.length} sub-jasa</h2><p>Cek biaya jasa yang sudah bertarif tetap atau minta penawaran untuk layanan yang memerlukan konfirmasi harga.</p><Link href="/checkout" className="solid-link">Tinjau pesanan</Link><Link href="/products" className="text-link">Tambah jasa lain</Link></aside></div>}</section>
+ return <section className="page-wrap"><PageHead title="Rencana pesanan" description="Pilihan jasa tersimpan di browser ini dan belum dikirim ke admin."/>
+ {!ready?<OrderFallback path="/cart/"/>:cart.length===0?<div className="empty-state"><h2>Belum ada jasa yang dipilih.</h2><div className="actions"><Link className="solid-link" href="/services">Pilih layanan</Link><Link className="outline-link" href="/pesanan">Cek pesanan yang sudah dikirim</Link></div></div>:<div className="cart-layout"><div className="cart-lines">{cart.map(e=>{const s=services.find(p=>p.id===e.id)!;const row=s.rows.find(r=>r.name===e.offer)!;return <article className="cart-line" key={e.id+e.offer}><ServiceIcon id={s.id}/><div><p className="small-text">{s.title}</p><h2>{e.offer}</h2><p className="preserve-lines">{row.price}</p>{(row.price.includes('/slide')||row.price.includes('/halaman'))&&<p>Jumlah: {e.qty} {row.price.includes('/slide')?'slide':'halaman'}</p>}<p className="preserve-lines">{row.time}</p></div><div><Link className="text-link" href={'/layanan/'+s.id}>Ubah</Link><button className="text-button" onClick={()=>remove(e.id,e.offer)} aria-label={'Hapus '+e.offer}>Hapus</button></div></article>})}</div><aside className="summary"><h2>{cart.length} sub-jasa</h2><p>Total jasa bertarif tetap langsung ditampilkan. Untuk jasa lainnya, admin akan mengirimkan penawaran harga.</p><Link href="/checkout" className="solid-link">Tinjau pesanan</Link><Link href="/services" className="text-link">Tambah jasa lain</Link></aside></div>}</section>
 }
+const orderFields:[string,string][]=[['name','Nama'],['phone','WhatsApp'],['email','Email'],['org','Kampus atau usaha'],['deadline','Tenggat'],['brief','Rincian kebutuhan'],['materials','Bahan']];
 export function Checkout(){
  const {cart,ready}=useSite();
- const items=cart.map(entry=>{
-  const service=services.find(item=>item.id===entry.id)!;
-  const row=service.rows.find(offer=>offer.name===entry.offer)!;
-  const unit=row.price.includes('/slide')?'slide':row.price.includes('/halaman')?'halaman':'';
-  return {...entry,title:service.title,quantity:unit?`${entry.qty} ${unit}`:'',fixedRate:row.fixedRate};
- });
- const needsQuote=items.some(item=>!item.fixedRate);
- const orderLines=items.map(({id,title,offer,quantity})=><div className="order-line" key={`${id}:${offer}`}>
-  <span>{title}</span><strong>{offer}{quantity&&<small>{quantity}</small>}</strong>
- </div>);
+ const [deadline,setDeadline]=useState(''),[sending,setSending]=useState(false),[error,setError]=useState(''),[offline,setOffline]=useState(false);
+ const attempt=useRef({id:'',details:''}),form=useRef<HTMLFormElement>(null);
+ const fixed=cart.every(item=>offerRow(item)?.fixedRate),quote=fixed?quoteFixedOrder(cart,deadline):null;
+ const values=()=>Object.fromEntries(Array.from(new FormData(form.current!).entries()).map(([name,value])=>[name,String(value).trim()]));
 
- function submit(event:FormEvent<HTMLFormElement>){
+ async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
-  const fields=new FormData(event.currentTarget);
-  const message=[
-   'Halo Admin Semestra, saya ingin meminta penawaran.',
-   '',
-   'Daftar jasa:',
-   ...items.map(({title,offer,quantity})=>`- ${title} / ${offer}${quantity?` (${quantity})`:''}`),
-   '',
-   ...Array.from(fields.entries()).filter(([,value])=>String(value).trim()).map(([label,value])=>`${label}: ${String(value).trim()}`),
-  ].join('\n');
-  window.location.assign(`${adminWhatsAppUrl}?text=${encodeURIComponent(message)}`);
+  if(sending)return;
+  const body={...values(),items:cart,total:quote?.total},details=JSON.stringify(body);
+  // Nomor percobaan yang sama mencegah pesanan ganda saat tombol ditekan ulang
+  if(attempt.current.details!==details)attempt.current={id:Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join(''),details};
+  setSending(true);setError('');setOffline(false);
+  try{
+   const order=await api<{code:string;key:string}>('orders/',{body:{...body,requestId:attempt.current.id}});
+   rememberOrder(order);
+   safeWrite('cart',undefined);
+   window.location.assign('/pesanan/#'+order.key);
+  }catch(cause){
+   setError((cause as Error).message);
+   setOffline(cause instanceof ApiError&&(cause.status===0||cause.status>=500));
+   setSending(false);
+  }
+ }
+ function sendWhatsApp(){
+  if(!form.current?.reportValidity())return;
+  const data=values();
+  window.location.assign(adminWhatsAppUrl+'?text='+encodeURIComponent(['Halo Admin Semestra Studio, saya ingin memesan.','',...cart.map(item=>'- '+itemLabel(item)),'',...orderFields.filter(([name])=>data[name]).map(([name,label])=>`${label}: ${data[name]}`)].join('\n')));
  }
 
  return <section className="page-wrap">
-  <PageHead title="Tinjau pesanan" tag="Pesanan" description={needsQuote?'Konfirmasikan harga layanan ini dengan admin melalui WhatsApp.':'Tinjau tarif, tenggat, dan nominal pembayaran.'}/>
-  {!ready?<OrderFallback path="/checkout/"/>:!items.length?<div className="empty-state">
-   <h2>Rencana pesanan masih kosong.</h2><Link className="solid-link" href="/products">Jelajahi katalog</Link>
-  </div>:!needsQuote?<QrisCheckout key={JSON.stringify(cart)} items={cart} orderLines={orderLines}/>:<form className="checkout-layout" onSubmit={submit}>
+  <PageHead title="Tinjau pesanan" parent={['Rencana pesanan','/cart']} description="Lengkapi data pesananmu. Setelah dikirim, kamu menerima kode untuk memantau pesanan, membayar, dan mengunggah bahan."/>
+  {!ready?<OrderFallback path="/checkout/"/>:!cart.length?<div className="empty-state">
+   <h2>Rencana pesanan masih kosong.</h2><Link className="solid-link" href="/services">Pilih layanan</Link>
+  </div>:<form className="checkout-layout" ref={form} onSubmit={submit}>
    <div className="checkout-fields">
     <h2>Detail pesanan</h2>
     <div className="form-grid">
-     <label className="field">Nama<input name="Nama" autoComplete="name" required/></label>
-     <label className="field">Tenggat<input name="Tenggat" type="date" required/></label>
+     <label className="field">Nama<input name="name" autoComplete="name" maxLength={100} required/></label>
+     <label className="field">Nomor WhatsApp<input name="phone" type="tel" autoComplete="tel" minLength={8} maxLength={24} pattern="\+?[0-9][0-9 .\(\)\-]{7,22}" title="Contoh: 0812 3456 7890" required/></label>
+     <label className="field">Email (opsional)<input name="email" type="email" autoComplete="email" maxLength={120}/></label>
+     <label className="field">Kampus atau usaha (opsional)<input name="org" autoComplete="organization" maxLength={120}/></label>
     </div>
-    <label className="field">Rincian kebutuhan<textarea name="Rincian kebutuhan" rows={6} required/></label>
-    <label className="field">Bahan yang tersedia (opsional)<input name="Bahan yang tersedia"/></label>
+    <label className="field">Tenggat<input type="date" name="deadline" min={jakartaDate()} required value={deadline} onChange={event=>setDeadline(event.target.value)}/></label>
+    <label className="field">Rincian kebutuhan<textarea name="brief" rows={5} maxLength={3000} required/></label>
+    <label className="field">Tautan bahan (opsional)<input name="materials" maxLength={500} placeholder="Misalnya tautan Google Drive"/></label>
+    <p className="small-text">File bisa diunggah setelah pesanan terkirim. Datamu hanya dipakai untuk pesanan ini dan dihapus 30 hari setelah selesai. <Link href="/privacy">Baca kebijakan privasi</Link></p>
    </div>
    <aside className="summary">
     <h2>Rincian jasa</h2>
-    {orderLines}
-    <p>Pesanan ini memuat layanan kustom atau layanan dengan harga yang perlu dikonfirmasi. Admin akan menyampaikan harga final dan cara pembayaran.</p>
-    <button className="solid-link" type="submit">Lanjut ke WhatsApp</button>
+    {cart.map(item=><div className="order-line" key={item.id+item.offer}><span>{services.find(service=>service.id===item.id)!.title}</span><strong>{item.offer}{offerRow(item)?.fixedRate&&<small>{item.qty} {offerRow(item)!.fixedRate!.unit}</small>}</strong></div>)}
+    {!fixed?<p>Harga jasa ini perlu dikonfirmasi. Tim mengecek pesananmu paling lambat 1x24 jam, lalu menerbitkan tagihan DP di halaman pesanan.</p>:quote?<dl className="summary-list" aria-live="polite">
+     <div><dt>Tarif</dt><dd>{quote.rate==='express'?'Kilat':'Reguler'}</dd></div>
+     <div><dt>Total</dt><dd>{money(quote.total)}</dd></div>
+     <div><dt>DP 50%</dt><dd>{money(quote.amount)}</dd></div>
+     <div><dt>Sisa pembayaran</dt><dd>{money(quote.total-quote.amount)}</dd></div>
+    </dl>:<p role="status">Pilih tenggat untuk menghitung total. Tarif kilat berlaku untuk tenggat kurang dari 7 hari.</p>}
+    {fixed&&quote&&<p>Belum perlu membayar sekarang. Tagihan DP terbit setelah pesanan diterima tim, paling lambat 1x24 jam.</p>}
+    {error&&<p role="alert">{error}</p>}
+    <button className="solid-link" type="submit" disabled={sending||fixed&&!quote}>{sending?'Mengirim pesanan…':'Kirim pesanan'}</button>
+    {offline&&<button className="outline-link" type="button" onClick={sendWhatsApp}>Kirim lewat WhatsApp</button>}
     <div className="checkout-whatsapp">
-     <a href={adminWhatsAppUrl} aria-label="Buka chat WhatsApp admin Semestra">
-      <img src="/images/whatsapp-admin-qr.png" alt="QR untuk chat WhatsApp admin Semestra" width={264} height={264}/>
+     <a href={adminWhatsAppUrl} aria-label="Buka chat WhatsApp admin Semestra Studio">
+      <img src="/images/whatsapp-admin-qr.png" alt="QR untuk chat WhatsApp admin Semestra Studio" width={264} height={264}/>
      </a>
-     <p>Pindai QR untuk membuka chat admin dari perangkat lain.</p>
+     <p>Ada pertanyaan? Pindai QR untuk chat admin dari perangkat lain.</p>
     </div>
     <Link href="/cart" className="text-link">Kembali ke rencana</Link>
    </aside>

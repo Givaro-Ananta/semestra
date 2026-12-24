@@ -1,697 +1,16 @@
 {
-  "reference": [
-    {
-      "path": "/",
-      "title": "Beranda Semestra",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "0"
-    },
-    {
-      "path": "/index-2",
-      "title": "Website",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "1"
-    },
-    {
-      "path": "/index-3",
-      "title": "Studio mahasiswa",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "2"
-    },
-    {
-      "path": "/index-4",
-      "title": "Desain informatif",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "3"
-    },
-    {
-      "path": "/index-5",
-      "title": "Contoh kebutuhan",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "4"
-    },
-    {
-      "path": "/index-6",
-      "title": "Laporan dan makalah",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "5"
-    },
-    {
-      "path": "/index-7",
-      "title": "Dashboard & Excel",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "6"
-    },
-    {
-      "path": "/index-8",
-      "title": "Cara order",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "7"
-    },
-    {
-      "path": "/index-9",
-      "title": "Machine Learning & AI",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "8"
-    },
-    {
-      "path": "/index-10",
-      "title": "Analisis data",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "9"
-    },
-    {
-      "path": "/index-11",
-      "title": "Presentasi",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "10"
-    },
-    {
-      "path": "/index-12",
-      "title": "Jelajahi layanan",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "11"
-    },
-    {
-      "path": "/index-13",
-      "title": "Panduan pemesanan",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "12"
-    },
-    {
-      "path": "/index-one-page",
-      "title": "Beranda Semestra · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:0"
-    },
-    {
-      "path": "/index-2-one-page",
-      "title": "Website · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:1"
-    },
-    {
-      "path": "/index-3-one-page",
-      "title": "Studio mahasiswa · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:2"
-    },
-    {
-      "path": "/index-4-one-page",
-      "title": "Desain informatif · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:3"
-    },
-    {
-      "path": "/index-shop",
-      "title": "Beranda katalog",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "shop"
-    },
-    {
-      "path": "/index-boxed",
-      "title": "Beranda ringkas",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "boxed"
-    },
-    {
-      "path": "/index-rtl",
-      "title": "Beranda alternatif",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "rtl"
-    },
-    {
-      "path": "/about",
-      "title": "Tentang Semestra",
-      "kind": "about",
-      "group": "Studio"
-    },
-    {
-      "path": "/team",
-      "title": "Bidang layanan",
-      "kind": "team",
-      "group": "Studio",
-      "variant": "grid"
-    },
-    {
-      "path": "/team-carousel",
-      "title": "Bidang layanan · Karosel",
-      "kind": "team",
-      "group": "Studio",
-      "variant": "carousel"
-    },
-    {
-      "path": "/team-details",
-      "title": "Detail bidang",
-      "kind": "team-detail",
-      "group": "Studio",
-      "id": "creative"
-    },
-    {
-      "path": "/testimonials",
-      "title": "Jaminan layanan",
-      "kind": "testimonials",
-      "group": "Studio",
-      "variant": "grid"
-    },
-    {
-      "path": "/testimonials-carousel",
-      "title": "Jaminan layanan · Karosel",
-      "kind": "testimonials",
-      "group": "Studio",
-      "variant": "carousel"
-    },
-    {
-      "path": "/packages",
-      "title": "Daftar harga 2027",
-      "kind": "packages",
-      "group": "Katalog"
-    },
-    {
-      "path": "/faq",
-      "title": "Pertanyaan umum",
-      "kind": "faq",
-      "group": "Studio"
-    },
-    {
-      "path": "/services",
-      "title": "Semua layanan",
-      "kind": "services",
-      "group": "Layanan",
-      "variant": "grid"
-    },
-    {
-      "path": "/services-carousel",
-      "title": "Layanan · Karosel",
-      "kind": "services",
-      "group": "Layanan",
-      "variant": "carousel"
-    },
-    {
-      "path": "/service-d-web-design",
-      "title": "Website",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "website"
-    },
-    {
-      "path": "/service-d-research",
-      "title": "Analisis Data & Statistik",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "analisis-data"
-    },
-    {
-      "path": "/service-d-convert",
-      "title": "Website",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "website"
-    },
-    {
-      "path": "/service-d-strategic-brand",
-      "title": "Desain Informatif",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "desain"
-    },
-    {
-      "path": "/service-d-photography",
-      "title": "Desain Informatif",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "desain"
-    },
-    {
-      "path": "/service-d-marketing",
-      "title": "Dashboard & Excel",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "dashboard"
-    },
-    {
-      "path": "/service-d-content",
-      "title": "Laporan & Makalah",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "laporan"
-    },
-    {
-      "path": "/portfolio",
-      "title": "Contoh kebutuhan",
-      "kind": "portfolio",
-      "group": "Contoh",
-      "variant": "grid"
-    },
-    {
-      "path": "/portfolio2",
-      "title": "Contoh kebutuhan · Editorial",
-      "kind": "portfolio",
-      "group": "Contoh",
-      "variant": "editorial"
-    },
-    {
-      "path": "/portfolio-carousel",
-      "title": "Contoh kebutuhan · Karosel",
-      "kind": "portfolio",
-      "group": "Contoh",
-      "variant": "carousel"
-    },
-    {
-      "path": "/portfolio-details",
-      "title": "Contoh poster penelitian",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "form-field"
-    },
-    {
-      "path": "/portfolio-details-02",
-      "title": "Contoh dokumen",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "02",
-      "id": "terra"
-    },
-    {
-      "path": "/portfolio-details-03",
-      "title": "Contoh website",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "03",
-      "id": "spectra"
-    },
-    {
-      "path": "/products",
-      "title": "Katalog jasa",
-      "kind": "shop",
-      "group": "Katalog",
-      "variant": "grid"
-    },
-    {
-      "path": "/products-left",
-      "title": "Katalog · Filter kiri",
-      "kind": "shop",
-      "group": "Katalog",
-      "variant": "left"
-    },
-    {
-      "path": "/products-right",
-      "title": "Katalog · Filter kanan",
-      "kind": "shop",
-      "group": "Katalog",
-      "variant": "right"
-    },
-    {
-      "path": "/products-carousel",
-      "title": "Katalog · Karosel",
-      "kind": "shop",
-      "group": "Katalog",
-      "variant": "carousel"
-    },
-    {
-      "path": "/product-details",
-      "title": "Desain Informatif",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "field-notebook"
-    },
-    {
-      "path": "/cart",
-      "title": "Rencana pesanan",
-      "kind": "cart",
-      "group": "Katalog"
-    },
-    {
-      "path": "/checkout",
-      "title": "Siapkan permintaan penawaran",
-      "kind": "checkout",
-      "group": "Katalog"
-    },
-    {
-      "path": "/blog-grid",
-      "title": "Panduan pelanggan",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "grid"
-    },
-    {
-      "path": "/blog-grid-left",
-      "title": "Panduan · Filter kiri",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "grid-left"
-    },
-    {
-      "path": "/blog-grid-right",
-      "title": "Panduan · Filter kanan",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "grid-right"
-    },
-    {
-      "path": "/blog-list",
-      "title": "Panduan · Daftar",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "list"
-    },
-    {
-      "path": "/blog-list-left",
-      "title": "Panduan · Daftar kiri",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "list-left"
-    },
-    {
-      "path": "/blog-list-right",
-      "title": "Panduan · Daftar kanan",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "list-right"
-    },
-    {
-      "path": "/blog-carousel",
-      "title": "Panduan · Karosel",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "carousel"
-    },
-    {
-      "path": "/blog-details",
-      "title": "Panduan desain",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "visual-systems"
-    },
-    {
-      "path": "/blog-details-left",
-      "title": "Panduan desain · Kiri",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "left",
-      "id": "visual-systems"
-    },
-    {
-      "path": "/blog-details-right",
-      "title": "Panduan desain · Kanan",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "right",
-      "id": "visual-systems"
-    },
-    {
-      "path": "/blog-details-two",
-      "title": "Panduan website",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "feature",
-      "id": "useful-beauty"
-    },
-    {
-      "path": "/contact",
-      "title": "Brief pesanan",
-      "kind": "contact",
-      "group": "Kontak"
-    }
-  ],
   "all": [
     {
       "path": "/",
       "title": "Beranda Semestra",
       "kind": "home",
-      "group": "Beranda",
-      "variant": "0"
-    },
-    {
-      "path": "/index-2",
-      "title": "Website",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "1"
-    },
-    {
-      "path": "/index-3",
-      "title": "Studio mahasiswa",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "2"
-    },
-    {
-      "path": "/index-4",
-      "title": "Desain informatif",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "3"
-    },
-    {
-      "path": "/index-5",
-      "title": "Contoh kebutuhan",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "4"
-    },
-    {
-      "path": "/index-6",
-      "title": "Laporan dan makalah",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "5"
-    },
-    {
-      "path": "/index-7",
-      "title": "Dashboard & Excel",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "6"
-    },
-    {
-      "path": "/index-8",
-      "title": "Cara order",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "7"
-    },
-    {
-      "path": "/index-9",
-      "title": "Machine Learning & AI",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "8"
-    },
-    {
-      "path": "/index-10",
-      "title": "Analisis data",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "9"
-    },
-    {
-      "path": "/index-11",
-      "title": "Presentasi",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "10"
-    },
-    {
-      "path": "/index-12",
-      "title": "Jelajahi layanan",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "11"
-    },
-    {
-      "path": "/index-13",
-      "title": "Panduan pemesanan",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "12"
-    },
-    {
-      "path": "/index-one-page",
-      "title": "Beranda Semestra · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:0"
-    },
-    {
-      "path": "/index-2-one-page",
-      "title": "Website · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:1"
-    },
-    {
-      "path": "/index-3-one-page",
-      "title": "Studio mahasiswa · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:2"
-    },
-    {
-      "path": "/index-4-one-page",
-      "title": "Desain informatif · Satu halaman",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "one:3"
-    },
-    {
-      "path": "/index-shop",
-      "title": "Beranda katalog",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "shop"
-    },
-    {
-      "path": "/index-boxed",
-      "title": "Beranda ringkas",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "boxed"
-    },
-    {
-      "path": "/index-rtl",
-      "title": "Beranda alternatif",
-      "kind": "home",
-      "group": "Beranda",
-      "variant": "rtl"
-    },
-    {
-      "path": "/about",
-      "title": "Tentang Semestra",
-      "kind": "about",
-      "group": "Studio"
-    },
-    {
-      "path": "/team",
-      "title": "Bidang layanan",
-      "kind": "team",
-      "group": "Studio",
-      "variant": "grid"
-    },
-    {
-      "path": "/team-carousel",
-      "title": "Bidang layanan · Karosel",
-      "kind": "team",
-      "group": "Studio",
-      "variant": "carousel"
-    },
-    {
-      "path": "/team-details",
-      "title": "Detail bidang",
-      "kind": "team-detail",
-      "group": "Studio",
-      "id": "creative"
-    },
-    {
-      "path": "/testimonials",
-      "title": "Jaminan layanan",
-      "kind": "testimonials",
-      "group": "Studio",
-      "variant": "grid"
-    },
-    {
-      "path": "/testimonials-carousel",
-      "title": "Jaminan layanan · Karosel",
-      "kind": "testimonials",
-      "group": "Studio",
-      "variant": "carousel"
-    },
-    {
-      "path": "/packages",
-      "title": "Daftar harga 2027",
-      "kind": "packages",
-      "group": "Katalog"
-    },
-    {
-      "path": "/faq",
-      "title": "Pertanyaan umum",
-      "kind": "faq",
-      "group": "Studio"
+      "group": "Beranda"
     },
     {
       "path": "/services",
-      "title": "Semua layanan",
+      "title": "Layanan",
       "kind": "services",
-      "group": "Layanan",
-      "variant": "grid"
-    },
-    {
-      "path": "/services-carousel",
-      "title": "Layanan · Karosel",
-      "kind": "services",
-      "group": "Layanan",
-      "variant": "carousel"
-    },
-    {
-      "path": "/service-d-web-design",
-      "title": "Website",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "website"
-    },
-    {
-      "path": "/service-d-research",
-      "title": "Analisis Data & Statistik",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "analisis-data"
-    },
-    {
-      "path": "/service-d-convert",
-      "title": "Website",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "website"
-    },
-    {
-      "path": "/service-d-strategic-brand",
-      "title": "Desain Informatif",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "desain"
-    },
-    {
-      "path": "/service-d-photography",
-      "title": "Desain Informatif",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "desain"
-    },
-    {
-      "path": "/service-d-marketing",
-      "title": "Dashboard & Excel",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "dashboard"
-    },
-    {
-      "path": "/service-d-content",
-      "title": "Laporan & Makalah",
-      "kind": "service",
-      "group": "Layanan",
-      "id": "laporan"
+      "group": "Layanan"
     },
     {
       "path": "/layanan/desain",
@@ -736,84 +55,16 @@
       "id": "machine-learning"
     },
     {
-      "path": "/portfolio",
-      "title": "Contoh kebutuhan",
-      "kind": "portfolio",
-      "group": "Contoh",
-      "variant": "grid"
-    },
-    {
-      "path": "/portfolio2",
-      "title": "Contoh kebutuhan · Editorial",
-      "kind": "portfolio",
-      "group": "Contoh",
-      "variant": "editorial"
-    },
-    {
-      "path": "/portfolio-carousel",
-      "title": "Contoh kebutuhan · Karosel",
-      "kind": "portfolio",
-      "group": "Contoh",
-      "variant": "carousel"
-    },
-    {
-      "path": "/portfolio-details",
-      "title": "Contoh poster penelitian",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "form-field"
-    },
-    {
-      "path": "/portfolio-details-02",
-      "title": "Contoh dokumen",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "02",
-      "id": "terra"
-    },
-    {
-      "path": "/portfolio-details-03",
-      "title": "Contoh website",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "03",
-      "id": "spectra"
+      "path": "/packages",
+      "title": "Daftar harga 2027",
+      "kind": "packages",
+      "group": "Katalog"
     },
     {
       "path": "/products",
-      "title": "Katalog jasa",
+      "title": "Cari layanan",
       "kind": "shop",
-      "group": "Katalog",
-      "variant": "grid"
-    },
-    {
-      "path": "/products-left",
-      "title": "Katalog · Filter kiri",
-      "kind": "shop",
-      "group": "Katalog",
-      "variant": "left"
-    },
-    {
-      "path": "/products-right",
-      "title": "Katalog · Filter kanan",
-      "kind": "shop",
-      "group": "Katalog",
-      "variant": "right"
-    },
-    {
-      "path": "/products-carousel",
-      "title": "Katalog · Karosel",
-      "kind": "shop",
-      "group": "Katalog",
-      "variant": "carousel"
-    },
-    {
-      "path": "/product-details",
-      "title": "Desain Informatif",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "field-notebook"
+      "group": "Katalog"
     },
     {
       "path": "/cart",
@@ -823,246 +74,27 @@
     },
     {
       "path": "/checkout",
-      "title": "Siapkan permintaan penawaran",
+      "title": "Tinjau pesanan",
       "kind": "checkout",
       "group": "Katalog"
     },
     {
-      "path": "/blog-grid",
-      "title": "Panduan pelanggan",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "grid"
+      "path": "/pesanan",
+      "title": "Cek pesanan",
+      "kind": "track",
+      "group": "Katalog"
     },
     {
-      "path": "/blog-grid-left",
-      "title": "Panduan · Filter kiri",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "grid-left"
-    },
-    {
-      "path": "/blog-grid-right",
-      "title": "Panduan · Filter kanan",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "grid-right"
-    },
-    {
-      "path": "/blog-list",
-      "title": "Panduan · Daftar",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "list"
-    },
-    {
-      "path": "/blog-list-left",
-      "title": "Panduan · Daftar kiri",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "list-left"
-    },
-    {
-      "path": "/blog-list-right",
-      "title": "Panduan · Daftar kanan",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "list-right"
-    },
-    {
-      "path": "/blog-carousel",
-      "title": "Panduan · Karosel",
-      "kind": "blog",
-      "group": "Panduan",
-      "variant": "carousel"
-    },
-    {
-      "path": "/blog-details",
-      "title": "Panduan desain",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "visual-systems"
-    },
-    {
-      "path": "/blog-details-left",
-      "title": "Panduan desain · Kiri",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "left",
-      "id": "visual-systems"
-    },
-    {
-      "path": "/blog-details-right",
-      "title": "Panduan desain · Kanan",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "right",
-      "id": "visual-systems"
-    },
-    {
-      "path": "/blog-details-two",
-      "title": "Panduan website",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "feature",
-      "id": "useful-beauty"
-    },
-    {
-      "path": "/contact",
-      "title": "Brief pesanan",
-      "kind": "contact",
-      "group": "Kontak"
-    },
-    {
-      "path": "/cara-order",
-      "title": "Cara order",
-      "kind": "order",
+      "path": "/about",
+      "title": "Tentang Semestra",
+      "kind": "about",
       "group": "Studio"
     },
     {
-      "path": "/ketentuan",
-      "title": "Ketentuan umum",
-      "kind": "terms",
+      "path": "/team",
+      "title": "Bidang layanan",
+      "kind": "team",
       "group": "Studio"
-    },
-    {
-      "path": "/work/form-field",
-      "title": "Poster penelitian",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "form-field"
-    },
-    {
-      "path": "/work/terra",
-      "title": "Dokumen sesuai pedoman",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "terra"
-    },
-    {
-      "path": "/work/spectra",
-      "title": "Website profil usaha",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "spectra"
-    },
-    {
-      "path": "/work/risograph",
-      "title": "Analisis hasil survei",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "risograph"
-    },
-    {
-      "path": "/work/wayfinding",
-      "title": "Dashboard operasional",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "wayfinding"
-    },
-    {
-      "path": "/work/objects",
-      "title": "Model klasifikasi data",
-      "kind": "project",
-      "group": "Contoh",
-      "variant": "01",
-      "id": "objects"
-    },
-    {
-      "path": "/shop/field-notebook",
-      "title": "Desain Informatif",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "field-notebook"
-    },
-    {
-      "path": "/shop/print-edition",
-      "title": "Laporan & Makalah",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "print-edition"
-    },
-    {
-      "path": "/shop/studio-folder",
-      "title": "Website",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "studio-folder"
-    },
-    {
-      "path": "/shop/terra-vessel",
-      "title": "Analisis Data & Statistik",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "terra-vessel"
-    },
-    {
-      "path": "/shop/passage-print",
-      "title": "Dashboard & Excel",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "passage-print"
-    },
-    {
-      "path": "/shop/studio-tote",
-      "title": "Machine Learning & AI",
-      "kind": "product",
-      "group": "Katalog",
-      "id": "studio-tote"
-    },
-    {
-      "path": "/journal/visual-systems",
-      "title": "Apa yang disiapkan sebelum memesan desain?",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "visual-systems"
-    },
-    {
-      "path": "/journal/useful-beauty",
-      "title": "Memulai proyek website",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "useful-beauty"
-    },
-    {
-      "path": "/journal/paper-ink",
-      "title": "Menyiapkan naskah laporan",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "paper-ink"
-    },
-    {
-      "path": "/journal/directing-light",
-      "title": "Data yang siap dianalisis",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "directing-light"
-    },
-    {
-      "path": "/journal/studio-method",
-      "title": "Memilih dashboard yang sesuai",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "studio-method"
-    },
-    {
-      "path": "/journal/spatial-language",
-      "title": "Menyiapkan kebutuhan ML dan AI",
-      "kind": "post",
-      "group": "Panduan",
-      "variant": "plain",
-      "id": "spatial-language"
     },
     {
       "path": "/studio/creative",
@@ -1091,6 +123,138 @@
       "kind": "team-detail",
       "group": "Studio",
       "id": "production"
+    },
+    {
+      "path": "/cara-order",
+      "title": "Cara order",
+      "kind": "order",
+      "group": "Studio"
+    },
+    {
+      "path": "/ketentuan",
+      "title": "Ketentuan umum",
+      "kind": "terms",
+      "group": "Studio"
+    },
+    {
+      "path": "/testimonials",
+      "title": "Jaminan layanan",
+      "kind": "testimonials",
+      "group": "Studio"
+    },
+    {
+      "path": "/ulasan",
+      "title": "Ulasan pelanggan",
+      "kind": "reviews",
+      "group": "Studio"
+    },
+    {
+      "path": "/faq",
+      "title": "Pertanyaan umum",
+      "kind": "faq",
+      "group": "Studio"
+    },
+    {
+      "path": "/portfolio",
+      "title": "Contoh kebutuhan",
+      "kind": "portfolio",
+      "group": "Contoh"
+    },
+    {
+      "path": "/work/form-field",
+      "title": "Poster penelitian",
+      "kind": "project",
+      "group": "Contoh",
+      "id": "form-field"
+    },
+    {
+      "path": "/work/terra",
+      "title": "Dokumen sesuai pedoman",
+      "kind": "project",
+      "group": "Contoh",
+      "id": "terra"
+    },
+    {
+      "path": "/work/spectra",
+      "title": "Website profil usaha",
+      "kind": "project",
+      "group": "Contoh",
+      "id": "spectra"
+    },
+    {
+      "path": "/work/risograph",
+      "title": "Analisis hasil survei",
+      "kind": "project",
+      "group": "Contoh",
+      "id": "risograph"
+    },
+    {
+      "path": "/work/wayfinding",
+      "title": "Dashboard operasional",
+      "kind": "project",
+      "group": "Contoh",
+      "id": "wayfinding"
+    },
+    {
+      "path": "/work/objects",
+      "title": "Model klasifikasi data",
+      "kind": "project",
+      "group": "Contoh",
+      "id": "objects"
+    },
+    {
+      "path": "/blog-grid",
+      "title": "Panduan pelanggan",
+      "kind": "blog",
+      "group": "Panduan"
+    },
+    {
+      "path": "/journal/visual-systems",
+      "title": "Apa yang disiapkan sebelum memesan desain?",
+      "kind": "post",
+      "group": "Panduan",
+      "id": "visual-systems"
+    },
+    {
+      "path": "/journal/useful-beauty",
+      "title": "Memulai proyek website",
+      "kind": "post",
+      "group": "Panduan",
+      "id": "useful-beauty"
+    },
+    {
+      "path": "/journal/paper-ink",
+      "title": "Menyiapkan naskah laporan",
+      "kind": "post",
+      "group": "Panduan",
+      "id": "paper-ink"
+    },
+    {
+      "path": "/journal/directing-light",
+      "title": "Data yang siap dianalisis",
+      "kind": "post",
+      "group": "Panduan",
+      "id": "directing-light"
+    },
+    {
+      "path": "/journal/studio-method",
+      "title": "Memilih dashboard yang sesuai",
+      "kind": "post",
+      "group": "Panduan",
+      "id": "studio-method"
+    },
+    {
+      "path": "/journal/spatial-language",
+      "title": "Menyiapkan kebutuhan ML dan AI",
+      "kind": "post",
+      "group": "Panduan",
+      "id": "spatial-language"
+    },
+    {
+      "path": "/contact",
+      "title": "Kontak",
+      "kind": "contact",
+      "group": "Kontak"
     },
     {
       "path": "/search",

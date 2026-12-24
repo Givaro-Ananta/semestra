@@ -1,0 +1,49 @@
+# Dependencies and generated build output
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+*.log
+
+# Environment, payment records and credentials
+.env*
+!.env.example
+.data/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.pem
+*.key
+.aws/
+
+# Local editor and agent metadata
+.agents/
+.codex/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Derived offline exports (regenerate with npm run export:android)
+/semestra.html
+/semestra-android.html
+/*.zip
+
+# Local design exploration and generated documents
+/generated_images/
+/output/
+/anti-slop/
+/docs/brand/
+/docs/REFERENCE-AUDIT.md
+/docs/SEMESTRA-CONTENT-AUDIT.md
+/docs/export-check.txt
+
+# Archived logo concepts; retain the approved brand assets
+/public/images/semestra-*.png
+!/public/images/semestra-logo-final.png
+!/public/images/semestra-logo-final-transparent.png

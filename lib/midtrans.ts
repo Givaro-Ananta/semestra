@@ -1,6 +1,7 @@
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {RequestError} from './guard';
 import {acceptInvoice,log,type InvoiceRow,type OrderRow} from './orders';
+import {notify} from './notices';
 import {all,isSandbox,one,run,transaction} from './store';
 import type {PaymentStatus} from './order-view';
 
@@ -38,6 +39,8 @@ function verifiedPayment(payment:Payment,data:GatewayResponse){
   }
   const state=data.transaction_status;
   if(state==='settlement'&&data.status_code==='200'&&(!data.fraud_status||data.fraud_status==='accept'))return 'settlement';
+  // Uang yang sudah dikembalikan lewat dashboard Midtrans tidak perlu ditinjau lagi
+  if(state==='refund')return 'cancel';
   if(state==='pending'||state==='expire'||state==='cancel'||state==='deny')return state;
   return 'review';
 }
@@ -55,21 +58,28 @@ function recordStatus(payment:Payment,data:GatewayResponse){
   const status=verifiedPayment(payment,data);
   const qrUrl=status==='pending'?(payment.qrUrl||qrImage(data)):null;
   transaction(()=>{
+    const before=findPayment(payment.id)!.status;
     const changed=run(`UPDATE payments SET status=?,transactionId=?,qrUrl=?,checkedAt=?
       WHERE id=? AND status<>'settlement' AND (?<>'pending' OR status IN ('creating','pending'))`,status,data.transaction_id!,qrUrl,Date.now(),payment.id,status);
     if(!changed||status!=='settlement'||acceptInvoice(payment.invoiceId,'QRIS Midtrans','Sistem Midtrans'))return;
     // Uang masuk untuk invoice yang sudah lunas atau dibatalkan
     run("UPDATE payments SET status='review' WHERE id=?",payment.id);
-    if(payment.status!=='review'){
+    if(before!=='review'){
       const {orderId,number}=one<InvoiceRow>('SELECT * FROM invoices WHERE id=?',payment.invoiceId)!;
       log(orderId,'Sistem Midtrans',`Perlu ditinjau: pembayaran masuk untuk ${number} yang sudah ditutup. Transaksi ${payment.id}.`);
+      notify(orderId,`Uang masuk untuk tagihan ${number} yang sudah ditutup. Cek dashboard Midtrans, lalu kembalikan uangnya atau hubungi pelanggan.`);
     }
   });
 }
 
 async function queryStatus(payment:Payment){
   const {ok,code,data}=await midtrans(`/v2/${payment.id}/status`);
-  if((code===404||data.status_code==='404')&&payment.status==='creating')return;
+  if((code===404||data.status_code==='404')&&payment.status==='creating'){
+    // Tidak pernah sampai ke Midtrans, jadi tidak ada QR yang bisa dibayar
+    const minute=Date.now()-60_000;
+    run("UPDATE payments SET status='cancel' WHERE id=? AND status='creating' AND createdAt<? AND startedAt<?",payment.id,minute,minute);
+    return;
+  }
   if(!ok||!data.transaction_status)throw new RequestError('Status pembayaran belum bisa dikonfirmasi. Coba lagi.',502);
   recordStatus(payment,data);
 }
@@ -109,13 +119,39 @@ export async function payInvoice(order:OrderRow,number:string){
   }
 }
 
+// Status batal hanya dicatat setelah Midtrans memastikannya
+async function closePayment(payment:Payment){
+  run('UPDATE payments SET checkedAt=? WHERE id=?',Date.now(),payment.id);
+  try{
+    await midtrans(`/v2/${payment.id}/cancel`,{});
+    await queryStatus(payment);
+  }catch(error){if(!(error instanceof RequestError))throw error}
+}
+
 // Menutup QRIS yang masih terbuka setelah invoice dibayar manual atau dibatalkan
 export async function closePayments(orderId:string){
   const open=all<Payment>("SELECT p.* FROM payments p JOIN invoices i ON i.id=p.invoiceId WHERE i.orderId=? AND i.status<>'open' AND p.status IN ('creating','pending')",orderId);
-  for(const payment of open){
-    run("UPDATE payments SET status='cancel',qrUrl=NULL WHERE id=?",payment.id);
-    try{await midtrans(`/v2/${payment.id}/cancel`,{})}catch{/* pembayaran yang tetap masuk ditandai untuk ditinjau */}
-  }
+  for(const payment of open)await closePayment(payment);
+}
+
+// Mengecek ulang pembayaran yang belum pasti, untuk notifikasi yang tidak sampai dan pembatalan yang gagal
+const shared=globalThis as typeof globalThis&{semestraPaymentTimer?:ReturnType<typeof setInterval>;semestraPayment?:boolean};
+export async function checkPayments(){
+  if(shared.semestraPayment||!process.env.MIDTRANS_SERVER_KEY?.trim())return;
+  shared.semestraPayment=true;
+  try{
+    // Tiap menit pada hari pertama, lalu tiap jam
+    const now=Date.now(),due=all<Payment&{closed:number}>(`SELECT p.*,i.status<>'open' AS closed FROM payments p JOIN invoices i ON i.id=p.invoiceId
+      WHERE p.status IN ('creating','pending') AND p.checkedAt<?-CASE WHEN p.createdAt>? THEN 60000 ELSE 3600000 END ORDER BY p.checkedAt LIMIT 10`,now,now-86_400_000);
+    for(const payment of due)await (payment.closed?closePayment(payment):refresh(payment));
+  }catch(error){console.error('Pengecekan pembayaran gagal:',error)}
+  finally{shared.semestraPayment=false}
+}
+
+export function startPayments(){
+  clearInterval(shared.semestraPaymentTimer);
+  shared.semestraPaymentTimer=setInterval(()=>void checkPayments(),15_000);
+  shared.semestraPaymentTimer.unref();
 }
 
 function signedByMidtrans({order_id,status_code,gross_amount,signature_key}:Record<string,unknown>){

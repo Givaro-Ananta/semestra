@@ -11,4 +11,6 @@ export async function register(){
   startSync();
   const {startNotices}=await import('./lib/notices');
   startNotices();
+  const {startPayments}=await import('./lib/midtrans');
+  startPayments();
 }

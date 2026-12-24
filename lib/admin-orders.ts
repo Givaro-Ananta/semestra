@@ -3,7 +3,7 @@ import {money} from './content';
 import {RequestError} from './guard';
 import {answerCancel,closeOrder,markRefunded,openRequests,pendingCancel,refundDue,refundFor,refundPaidAt} from './cancel';
 import {addRevision,approveDraft,closeDraft,draftAction} from './drafts';
-import {closePayments} from './midtrans';
+import {closePayments,refreshOrder} from './midtrans';
 import {notify} from './notices';
 import {acceptInvoice,chosenMethod,createOrder,eraseCustomer,invoicesOf,issueInvoice,log,orderByCode,orderValue,orderView,paidTotal,parseExtras,parseItems,readLink,setStatus,text,type OrderRow} from './orders';
 import {all,isSandbox,one,run,transaction} from './store';
@@ -99,12 +99,15 @@ export async function runAction(actor:Actor,body:Record<string,unknown>){
     if(!order.purgedAt)eraseCustomer(order);
     return code;
   }
+  // QRIS bisa saja baru dibayar saat admin menekan tombol
+  const settles=['receive','void','cancel','cancel-answer'].includes(String(body.action));
+  if(settles)await refreshOrder(code);
   transaction(()=>{
     const order=find();
     if(order.purgedAt&&body.action!=='shared'&&body.action!=='refund-sent')throw new RequestError('Data pesanan ini sudah dihapus.',409);
     applyAction(actor,order,body);
   });
-  if(['receive','void','cancel','cancel-answer'].includes(String(body.action)))await closePayments(code);
+  if(settles)await closePayments(code);
   return code;
 }
 

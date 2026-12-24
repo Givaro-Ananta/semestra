@@ -49,7 +49,7 @@ Jalankan satu proses Next.js di server dengan disk persisten dan HTTPS. Hosting 
 
 1. Ambil **Server Key** dari Dashboard Midtrans pada **Sandbox**, menu **Settings**, lalu **Access Keys**. Atur `MIDTRANS_SERVER_KEY` di `.env.local` untuk pengujian lokal atau di environment server.
 2. Mulai ulang aplikasi setelah environment diubah. QRIS ditagihkan melalui GoPay sebagai acquirer. Server menagih DP 50% untuk semua pesanan, sesuai guidebook.
-3. Di pengaturan Midtrans, daftarkan alamat publik endpoint notifikasi `https://domain-semestra/api/payments/midtrans/`. Server akan memeriksa status langsung ke Midtrans sebelum memperbarui pesanan. Notifikasi tanpa tanda tangan Midtrans yang benar ditolak. Bila Server Key baru dibuat setelah 28 Oktober 2026, isi juga `MIDTRANS_SIGNATURE_KEY` dengan Signature Secret Key dari dashboard.
+3. Di pengaturan Midtrans, daftarkan alamat publik endpoint notifikasi `https://domain-semestra/api/payments/midtrans/`. Server akan memeriksa status langsung ke Midtrans sebelum memperbarui pesanan. Notifikasi tanpa tanda tangan Midtrans yang benar ditolak. Pembayaran yang belum pasti juga dicek ulang otomatis, jadi notifikasi yang tidak sampai tetap tertangkap. Uang yang masuk untuk tagihan yang sudah ditutup diberi tanda **Pembayaran perlu ditinjau** di admin. Bila Server Key baru dibuat setelah 28 Oktober 2026, isi juga `MIDTRANS_SIGNATURE_KEY` dengan Signature Secret Key dari dashboard.
 4. Setelah pengujian sandbox lulus dan QRIS produksi aktif, atur `MIDTRANS_MODE=production` dan gunakan Server Key produksi.
 
 ## QR dan transfer GoPay tanpa Midtrans

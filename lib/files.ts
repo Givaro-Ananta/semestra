@@ -9,6 +9,8 @@ import {dataDir,isSandbox,one,run,transaction} from './store';
 export const maxFileBytes=10_000_000;
 const maxRevisionFiles=3;
 const storageLimit=2_000_000_000;
+// Jatah bersama untuk bahan pesanan yang belum bayar DP, supaya orang iseng tidak memenuhi penyimpanan
+const earlyLimit=500_000_000;
 const folder=()=>join(dataDir(),'files-'+(isSandbox()?'sandbox':'production'));
 
 const starts=(bytes:Buffer,...signature:number[])=>signature.every((value,index)=>bytes[index]===value);
@@ -44,7 +46,8 @@ export function saveFile(order:{id:string;status:string},kind:string|null,encode
     // Bukti bayar punya jatah sendiri supaya tidak terhalang bahan yang sudah penuh
     const used=one<{count:number;size:number}>('SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM files WHERE orderId=? AND kind=?',order.id,kind)!,[most,room]=kind==='bukti'?[8,40_000_000]:early?[6,25_000_000]:[25,120_000_000];
     if(used.count>=most||used.size+bytes.length>room)throw new RequestError('Batas unggahan pesanan ini sudah penuh. Kirim file lain lewat WhatsApp admin.',409);
-    if(one<{size:number}>('SELECT COALESCE(SUM(size),0) AS size FROM files')!.size+bytes.length>storageLimit)throw new RequestError('Penyimpanan sedang penuh. Kirim file lewat tautan ke admin.',503);
+    const total=(where='')=>one<{size:number}>('SELECT COALESCE(SUM(f.size),0) AS size FROM files f JOIN orders o ON o.id=f.orderId'+where)!.size+bytes.length;
+    if(total()>storageLimit||(kind==='bahan'&&early&&total(" WHERE f.kind='bahan' AND o.status IN ('diskusi','terdaftar','menunggu-dp')")>earlyLimit))throw new RequestError('Penyimpanan sedang penuh. Kirim file lewat tautan atau WhatsApp admin.',503);
     run('INSERT INTO files(id,orderId,kind,name,size,createdAt) VALUES(?,?,?,?,?,?)',id,order.id,kind,name,bytes.length,Date.now());
     if(draftId)run('INSERT INTO revision_files(fileId,draftId) VALUES(?,?)',id,draftId);
     if(invoice){

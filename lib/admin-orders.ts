@@ -3,6 +3,7 @@ import {money} from './content';
 import {RequestError} from './guard';
 import {answerCancel,closeOrder,markRefunded,openRequests,pendingCancel,refundDue,refundFor,refundPaidAt} from './cancel';
 import {addRevision,approveDraft,closeDraft,draftAction} from './drafts';
+import {teamLate} from './lateness';
 import {closePayments,refreshOrder} from './midtrans';
 import {notify} from './notices';
 import {acceptInvoice,chosenMethod,createOrder,eraseCustomer,invoicesOf,issueInvoice,log,orderByCode,orderValue,orderView,paidTotal,parseExtras,parseItems,readLink,setStatus,text,type OrderRow} from './orders';
@@ -67,7 +68,7 @@ export function listOrders():OrderSummary[]{
     pay:payState({status:order.status,paid,balance:order.total===null?null:Math.max(0,orderValue(order)-paid)}),
     assignees:parseShares(order).map(share=>people.get(share.id)??'?'),
     alert:asking.has(order.id)?'Minta batal':refundDue(order)?'Refund belum dikirim':flagged.has(order.id)?'Pembayaran perlu ditinjau':proofs.has(order.id)?'Bukti bayar masuk':late.has(order.id)?'Lewat batas bayar':order.status==='terdaftar'?'Perlu diterima':
-      [...working,'dp-diterima'].includes(order.status)&&order.deadline<jakartaDate()?'Lewat tenggat':({'dp-diterima':'Tentukan pengerja','cek-kualitas':order.checkedBy?'Kirim tagihan pelunasan':'Perlu dicek',lunas:paid<orderValue(order)?'Menunggu biaya tambahan':'Serahkan file',...(drafts.get(order.id)==='disetujui'?{dikerjakan:'Draf disetujui',revisi:'Draf disetujui'}:drafts.get(order.id)==='revisi'?{revisi:'Revisi diminta'}:{})} as Partial<Record<OrderStatus,string>>)[order.status]??'',
+      [...working,'dp-diterima'].includes(order.status)&&order.deadline<jakartaDate()&&teamLate(order)?'Lewat tenggat':({'dp-diterima':'Tentukan pengerja','cek-kualitas':order.checkedBy?'Kirim tagihan pelunasan':'Perlu dicek',lunas:paid<orderValue(order)?'Menunggu biaya tambahan':'Serahkan file',...(drafts.get(order.id)==='disetujui'?{dikerjakan:'Draf disetujui',revisi:'Draf disetujui'}:drafts.get(order.id)==='revisi'?{revisi:'Revisi diminta'}:{})} as Partial<Record<OrderStatus,string>>)[order.status]??'',
    };
   });
 }
@@ -154,6 +155,7 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
     case 'void':{
       requireFinance(actor);
       const invoice=openInvoice(),reason=required(body.note,200,'Alasan');
+      if(one('SELECT 1 FROM file_meta WHERE invoiceId=? AND rejected IS NULL',invoice.id))throw new RequestError('Pelanggan sudah mengirim bukti bayar untuk tagihan ini. Terima atau tolak dulu buktinya.',409);
       run("UPDATE invoices SET status='void',voidNote=? WHERE id=?",reason,invoice.id);
       if(invoice.kind==='dp')setStatus(id,'terdaftar');
       if(invoice.kind==='pelunasan')setStatus(id,'cek-kualitas');
@@ -168,7 +170,10 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
         shares.some(share=>!people.has(share.id)||!Number.isInteger(share.share)||share.share<1)||shares.reduce((sum,share)=>sum+share.share,0)!==100){
         throw new RequestError('Pilih PJ Proyek dan pastikan jumlah porsinya 100%.',400);
       }
-      run('UPDATE orders SET assignees=? WHERE id=?',JSON.stringify(shares),id);
+      // Pemeriksa yang baru ikut mengerjakan tidak lagi dihitung sebagai pemeriksa
+      const before=parseShares(order),recheck=order.checkedBy!==null&&shares.some(share=>people.get(share.id)===order.checkedBy&&!before.some(old=>old.id===share.id));
+      run('UPDATE orders SET assignees=?,checkedBy=? WHERE id=?',JSON.stringify(shares),recheck?null:order.checkedBy,id);
+      if(recheck)note('Hasil perlu dicek ulang karena pemeriksanya ikut mengerjakan.');
       note('PJ Proyek: '+shares.map(share=>`${people.get(share.id)} ${share.share}%`).join(', ')+'.');
       if(order.status==='dp-diterima'){setStatus(id,'dikerjakan');note('Pengerjaan dimulai.',true)}
       return;

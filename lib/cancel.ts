@@ -1,6 +1,6 @@
-import {jakartaDate} from './checkout';
 import {money} from './content';
 import {RequestError} from './guard';
+import {teamLate,workdaysAfter} from './lateness';
 import {notify} from './notices';
 import {log,orderByCode,paidTotal,text,type OrderRow} from './orders';
 import {all,one,run,transaction} from './store';
@@ -14,25 +14,11 @@ const closed:OrderStatus[]=['selesai','dibagi','batal'];
 const lastOf=(orderId:string)=>one<Row>('SELECT * FROM cancellations WHERE orderId=? ORDER BY id DESC LIMIT 1',orderId);
 export const pendingCancel=(orderId:string)=>one<Row>("SELECT * FROM cancellations WHERE orderId=? AND status='menunggu'",orderId);
 
-// Sabtu dan Minggu dilewati, libur nasional tidak dihitung otomatis
-function workdaysAfter(start:number,count:number){
-  let time=start;
-  while(count){time+=day;const weekday=new Date(time+7*3_600_000).getUTCDay();if(weekday&&weekday<6)count--}
-  return time;
-}
-
 // Bukti atau pembayaran yang belum dicocokkan berarti uangnya mungkin sudah dikirim
 const unverified=(orderId:string)=>Boolean(one("SELECT 1 FROM invoices i WHERE i.orderId=? AND i.status='open' AND (EXISTS (SELECT 1 FROM file_meta m WHERE m.invoiceId=i.id AND m.rejected IS NULL) OR EXISTS (SELECT 1 FROM payments p WHERE p.invoiceId=i.id AND p.status='review'))",orderId));
 
-// Draf atau tagihan pelunasan yang dikirim sebelum tenggat berarti giliran pelanggan, bukan keterlambatan tim
-function onCustomer(order:OrderRow){
-  const sent=order.status==='menunggu-pelunasan'?one<{at:number}>("SELECT issuedAt AS at FROM invoices WHERE orderId=? AND kind='pelunasan' AND status='open'",order.id)
-    :order.status==='dikerjakan'?one<{at:number}>("SELECT createdAt AS at FROM drafts WHERE orderId=? AND status='menunggu' ORDER BY id DESC LIMIT 1",order.id):null;
-  return Boolean(sent&&jakartaDate(new Date(sent.at))<=order.deadline);
-}
-
 export function cancelState(order:OrderRow):CancelState{
-  const paid=paidTotal(order.id),last=lastOf(order.id),late=paid>0&&!closed.includes(order.status)&&order.deadline<jakartaDate()&&!onCustomer(order);
+  const paid=paidTotal(order.id),last=lastOf(order.id),late=paid>0&&!closed.includes(order.status)&&teamLate(order);
   const used=one<{count:number}>('SELECT COUNT(*) AS count FROM cancellations WHERE orderId=?',order.id)!.count;
   const free=!closed.includes(order.status)&&last?.status!=='menunggu'&&used<maxRequests&&!order.purgedAt;
   return {

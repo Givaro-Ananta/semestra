@@ -12,7 +12,7 @@ const drafting=['dikerjakan','revisi'];
 // Hanya draf terakhir yang berlaku
 export const latestDraft=(orderId:string)=>one<Draft>('SELECT * FROM drafts WHERE orderId=? ORDER BY id DESC LIMIT 1',orderId);
 const addDraft=(orderId:string,url:string,answer:string|null=null)=>one<{id:number}>('INSERT INTO drafts(orderId,url,answer,createdAt) VALUES(?,?,?,?) RETURNING id',orderId,url,answer,Date.now())!.id;
-const answerDraft=(id:number,status:Draft['status'],request:string|null=null)=>run('UPDATE drafts SET status=?,request=COALESCE(?,request),answeredAt=? WHERE id=?',status,request,Date.now(),id);
+const answerDraft=(id:number,status:Draft['status'],request:string|null=null)=>run('UPDATE drafts SET status=?,request=COALESCE(?,request),answeredAt=COALESCE(answeredAt,?) WHERE id=?',status,request,Date.now(),id);
 
 export function draftView(orderId:string):DraftView|null{
   const draft=latestDraft(orderId);

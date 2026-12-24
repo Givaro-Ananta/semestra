@@ -71,6 +71,7 @@ Pesanan baru, bukti bayar, pembatalan, dan pembayaran yang diterima muncul di ha
 - Belum ada pembayaran: pelanggan membatalkan sendiri dan langsung berlaku.
 - Setelah DP dibayar: pelanggan mengajukan, pengerjaan berhenti, lalu pemegang keuangan menyetujui atau menolak. Paling banyak 3 pengajuan per pesanan.
 - Dibatalkan Semestra Studio atau terlambat karena Semestra Studio: server selalu mengembalikan 100%.
+- Terlambat dihitung dari giliran tim saja. Waktu menunggu DP, bahan, jawaban draf, pelunasan, biaya tambahan setelah lunas, dan pengajuan pembatalan memundurkan tenggat. Aturannya ada di `lib/lateness.ts`.
 - Pesanan lunas hanya bisa diajukan batal bila melewati tenggat. Pesanan selesai tidak bisa dibatalkan.
 - Pengembalian dana dicatat keluar setelah ditandai sudah dikirim. Aturannya ada di `lib/cancel.ts`.
 

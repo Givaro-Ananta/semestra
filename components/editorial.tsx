@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {useEffect,useState,FormEvent} from 'react';
-import {Route,projects,services,team,guarantees,posts,faqs,allRoutes,orderSteps,serviceLimits,Service,adminWhatsAppUrl} from '../lib/content';
+import {Route,projects,services,team,guarantees,posts,faqs,allRoutes,orderSteps,serviceLimits,Service,adminWhatsAppUrl,instagramUrl} from '../lib/content';
 import {jakartaDate} from '../lib/checkout';
 import {PageHead,GuidebookLink,Accordion,download,PriceTable,OrderPicker,useSite} from './shared';
 import {LogoMark} from './logo';
@@ -95,7 +95,7 @@ export function Contact() {
       <PageHead title="Kontak" description="Hubungi admin untuk berkonsultasi, atau isi draft di bawah agar kebutuhanmu tersampaikan dengan lengkap."/>
       <div className="contact-strip">
         <div><h2>WhatsApp admin</h2><p>Setiap hari, 09.00-21.00 WIB.</p></div>
-        <a href={adminWhatsAppUrl} className="solid-link">Chat admin WhatsApp</a>
+        <div className="contact-links"><a href={adminWhatsAppUrl} className="solid-link">Chat admin WhatsApp</a><a href={instagramUrl} className="outline-link" target="_blank" rel="noopener noreferrer">Instagram @semestra_studio</a></div>
       </div>
       <section aria-labelledby="draft-title">
         <h2 id="draft-title">Draft pesanan</h2>

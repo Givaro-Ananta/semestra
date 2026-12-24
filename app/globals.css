@@ -204,6 +204,9 @@ a:hover>.scene svg{scale:1.05}
 .contact-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px 28px;margin-bottom:clamp(36px,5vw,56px);padding:clamp(22px,3vw,34px);background:var(--deep);color:var(--on-deep);border-radius:var(--cut-m)}
 .contact-strip p{color:var(--deep-muted)}
 .contact-strip .solid-link{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.contact-links{display:flex;flex-wrap:wrap;gap:12px}
+.contact-strip .outline-link{border-color:currentColor;color:var(--on-deep)}
+.contact-strip .outline-link:hover{background:var(--on-deep);border-color:var(--on-deep);color:var(--deep)}
 .contact-strip .solid-link:hover{background:var(--on-deep);border-color:var(--on-deep)}
 .contact-form,.checkout-fields{display:grid;gap:20px}
 .contact-form{margin-top:20px}
@@ -571,7 +574,7 @@ details[open]>form{padding-bottom:20px}
  .order-steps li{padding-left:62px}
  .cart-line{grid-template-columns:auto minmax(0,1fr)}
  .cart-line>div:last-child{grid-column:2;display:flex;gap:20px}
- .contact-strip .solid-link,.contact-form .solid-link{width:100%}
+ .contact-links,.contact-strip :is(.solid-link,.outline-link),.contact-form .solid-link{width:100%}
  .lookup,.admin-filters,.admin-orders a{grid-template-columns:minmax(0,1fr)}
  .order-state{justify-content:flex-start}
  .progress li{font-size:12px;letter-spacing:-.02em}

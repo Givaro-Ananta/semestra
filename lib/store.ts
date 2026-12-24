@@ -5,13 +5,15 @@ import {schema} from './schema.mjs';
 
 export const isSandbox=()=>process.env.MIDTRANS_MODE!=='production';
 export const dataDir=()=>process.env.SEMESTRA_DATA_DIR||join(/*turbopackIgnore: true*/ process.cwd(),'.data');
-const shared=globalThis as typeof globalThis&{semestraDb?:DatabaseSync};
+const shared=globalThis as typeof globalThis&{semestraDb?:DatabaseSync;semestraSchema?:string};
 
 export function store(){
-  if(shared.semestraDb)return shared.semestraDb;
+  // Skema dijalankan lagi bila berubah saat server pengembangan masih menyala
+  if(shared.semestraDb&&shared.semestraSchema===schema)return shared.semestraDb;
   mkdirSync(dataDir(),{recursive:true,mode:0o700});
-  const db=new DatabaseSync(join(dataDir(),`semestra-${isSandbox()?'sandbox':'production'}.sqlite`));
+  const db=shared.semestraDb??new DatabaseSync(join(dataDir(),`semestra-${isSandbox()?'sandbox':'production'}.sqlite`));
   db.exec(schema);
+  shared.semestraSchema=schema;
   return shared.semestraDb=db;
 }
 

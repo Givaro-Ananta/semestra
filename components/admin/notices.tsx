@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {api,formatTime,type NoticeState} from '../../lib/order-view';
 
 const seenKey='semestra-admin-notice';
+// Waktu kabar terakhir yang dibaca. Bukan nomornya, karena nomor mulai lagi dari 1 di basis data baru
 const readSeen=()=>{try{return Number(localStorage.getItem(seenKey))||0}catch{return 0}};
 
 // Dua nada pendek, dibuat langsung oleh peramban
@@ -38,7 +39,7 @@ export function useNotices(active:boolean,expired:(cause:unknown)=>string){
   const timer=window.setInterval(()=>void load(),15_000);
   return ()=>window.clearInterval(timer);
  },[active,expired]);
- const unread=state?.notices.filter(notice=>notice.id>seen).length??0,newest=state?.notices[0]?.id??0;
+ const unread=state?.notices.filter(notice=>notice.at>seen).length??0,newest=state?.notices[0]?.at??0;
  useEffect(()=>{
   if(!active)return;
   document.title=(unread?`(${unread}) `:'')+'Admin | Semestra Studio';
@@ -61,6 +62,6 @@ export function Notices({state,seen,markSeen}:{state:NoticeState|null;seen:numbe
   {permission==='denied'&&<p>Notifikasi peramban diblokir. Izinkan lewat ikon di sebelah kiri alamat website.</p>}
   {state&&<p role="status">{!state.telegram?'Grup Telegram belum tersambung. Tanpa itu, pemberitahuan hanya terlihat saat halaman admin terbuka. Caranya ada di docs/NOTIFIKASI.md.':state.error?`Telegram gagal menerima pesan: ${state.error} Website mencobanya lagi sendiri.`:'Grup Telegram tim tersambung.'}</p>}
   {!state?<p role="status">Memuat pemberitahuan…</p>:!state.notices.length?<div className="empty-state"><h2>Belum ada pemberitahuan.</h2><p>Pesanan baru, bukti bayar, dan pengajuan pembatalan akan muncul di sini.</p></div>:
-   <ul className="notice-list">{state.notices.map(notice=><li key={notice.id} data-new={notice.id>before}><a href={'#'+notice.code}><strong>{notice.code}</strong><span>{notice.text}</span><small>{formatTime(notice.at)}</small></a></li>)}</ul>}
+   <ul className="notice-list">{state.notices.map(notice=><li key={notice.id} data-new={notice.at>before}><a href={'#'+notice.code}><strong>{notice.code}</strong><span>{notice.text}</span><small>{formatTime(notice.at)}</small></a></li>)}</ul>}
  </div>
 }

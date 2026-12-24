@@ -7,6 +7,7 @@ import {isMethod,kindLabel,methodLabel,type InvoiceKind} from './order-view';
 import {dataDir,isSandbox,one,run,transaction} from './store';
 
 export const maxFileBytes=10_000_000;
+const maxRevisionFiles=3;
 const storageLimit=2_000_000_000;
 const folder=()=>join(dataDir(),'files-'+(isSandbox()?'sandbox':'production'));
 
@@ -25,7 +26,7 @@ const accepted:Record<string,(bytes:Buffer)=>boolean>={
   zip:bytes=>starts(bytes,0x50,0x4b,3,4),
 };
 
-export function saveFile(order:{id:string;status:string},kind:string|null,encodedName:string|null,bytes:Buffer,actor:string,invoiceNumber:string|null=null,method:string|null=null){
+export function saveFile(order:{id:string;status:string},kind:string|null,encodedName:string|null,bytes:Buffer,actor:string,invoiceNumber:string|null=null,method:string|null=null,draftId:number|null=null){
   if(kind!=='bahan'&&kind!=='bukti')throw new RequestError('Jenis file tidak valid.',400);
   let name='';
   try{name=decodeURIComponent(encodedName??'')}catch{/* ditolak di bawah */}
@@ -33,20 +34,25 @@ export function saveFile(order:{id:string;status:string},kind:string|null,encode
   const extension=name.split('.').pop()!.toLowerCase();
   if(!name.includes('.')||name.length>140||!bytes.length||!Object.hasOwn(accepted,extension)||!accepted[extension](bytes))throw new RequestError('File ditolak. Gunakan PDF, PNG, JPG, WEBP, DOCX, XLSX, PPTX, CSV, TXT, atau ZIP yang tidak rusak dan tanpa makro.',415);
   if(kind==='bukti'&&!['pdf','png','jpg','jpeg','webp'].includes(extension))throw new RequestError('Bukti bayar harus berupa gambar atau PDF.',415);
+  if(draftId&&!['pdf','png','jpg','jpeg','webp','docx'].includes(extension))throw new RequestError('Lampiran revisi harus berupa gambar, PDF, atau Word.',415);
   const invoice=kind==='bukti'?one<{id:number;kind:InvoiceKind}>("SELECT id,kind FROM invoices WHERE orderId=? AND number=? AND status='open'",order.id,invoiceNumber??''):undefined;
   if(kind==='bukti'&&!invoice)throw new RequestError('Tagihan ini sudah dibayar atau dibatalkan. Muat ulang halaman.',409);
   const early=['diskusi','terdaftar','menunggu-dp'].includes(order.status);
   const id=randomBytes(16).toString('hex');
   transaction(()=>{
-    const used=one<{count:number;size:number}>('SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM files WHERE orderId=?',order.id)!;
-    if(used.count>=(early?6:25)||used.size+bytes.length>(early?25_000_000:120_000_000))throw new RequestError('Batas unggahan pesanan ini sudah penuh. Kirim file lain lewat tautan ke admin.',409);
+    if(draftId&&one<{count:number}>('SELECT COUNT(*) AS count FROM revision_files WHERE draftId=?',draftId)!.count>=maxRevisionFiles)throw new RequestError(`Maksimal ${maxRevisionFiles} lampiran untuk satu revisi.`,409);
+    // Bukti bayar punya jatah sendiri supaya tidak terhalang bahan yang sudah penuh
+    const used=one<{count:number;size:number}>('SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM files WHERE orderId=? AND kind=?',order.id,kind)!,[most,room]=kind==='bukti'?[8,40_000_000]:early?[6,25_000_000]:[25,120_000_000];
+    if(used.count>=most||used.size+bytes.length>room)throw new RequestError('Batas unggahan pesanan ini sudah penuh. Kirim file lain lewat WhatsApp admin.',409);
     if(one<{size:number}>('SELECT COALESCE(SUM(size),0) AS size FROM files')!.size+bytes.length>storageLimit)throw new RequestError('Penyimpanan sedang penuh. Kirim file lewat tautan ke admin.',503);
     run('INSERT INTO files(id,orderId,kind,name,size,createdAt) VALUES(?,?,?,?,?,?)',id,order.id,kind,name,bytes.length,Date.now());
+    if(draftId)run('INSERT INTO revision_files(fileId,draftId) VALUES(?,?)',id,draftId);
     if(invoice){
       run('INSERT INTO file_meta(fileId,invoiceId) VALUES(?,?)',id,invoice.id);
-      notify(order.id,`Bukti ${kindLabel[invoice.kind]} masuk. Cocokkan dengan mutasi.`);
+      if(isMethod(method))run('INSERT INTO pay_choices(invoiceId,method) VALUES(?,?) ON CONFLICT(invoiceId) DO UPDATE SET method=excluded.method',invoice.id,method);
+      notify(order.id,`Bukti ${kindLabel[invoice.kind]}${isMethod(method)?` lewat ${methodLabel[method]}`:''} masuk. Cocokkan dengan mutasi.`);
     }
-    run('INSERT INTO events(orderId,at,actor,text) VALUES(?,?,?,?)',order.id,Date.now(),actor,`${kind==='bukti'?'Bukti bayar'+(isMethod(method)?` (${methodLabel[method]})`:''):'Bahan'} diunggah: ${name}`);
+    run('INSERT INTO events(orderId,at,actor,text) VALUES(?,?,?,?)',order.id,Date.now(),actor,`${kind==='bukti'?'Bukti bayar'+(isMethod(method)?` (${methodLabel[method]})`:''):draftId?'Lampiran revisi':'Bahan'} diunggah: ${name}`);
     mkdirSync(folder(),{recursive:true,mode:0o700});
     writeFileSync(join(folder(),id),bytes,{mode:0o600,flag:'wx'});
   });
@@ -61,6 +67,12 @@ export function openFile(id:string){
     'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g,char=>'%'+char.charCodeAt(0).toString(16))}`,
     'Cache-Control':'no-store',
   }});
+}
+
+export function removeMaterial(orderId:string,id:string,draftId:number|null){
+  if(!run("DELETE FROM files WHERE id=? AND orderId=? AND kind='bahan' AND (SELECT draftId FROM revision_files WHERE fileId=files.id) IS ?",id,orderId,draftId))throw new RequestError('File tidak ditemukan.',404);
+  run('INSERT INTO events(orderId,at,actor,text) VALUES(?,?,?,?)',orderId,Date.now(),'Pelanggan',`Satu ${draftId?'lampiran revisi':'bahan'} dihapus sebelum dikirim.`);
+  removeFiles([id]);
 }
 
 export function removeFiles(ids:string[]){

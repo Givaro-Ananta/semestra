@@ -1,7 +1,7 @@
 'use client';
 import {useState,type FormEvent} from 'react';
 import {money} from '../lib/content';
-import {api,formatDate,formatTime,workStages,type OrderView} from '../lib/order-view';
+import {api,formatDate,formatTime,sentence,workStages,type OrderView} from '../lib/order-view';
 
 type Shared={order:OrderView;orderKey:string;update:(order:OrderView)=>void};
 
@@ -23,7 +23,7 @@ export function CancelNotice({order,orderKey,update}:Shared){
   {last?.answer&&<p>Jawaban tim: {last.answer}</p>}
   {order.refund>0?<p role="status">{!last||last.refundedAt?<><strong>{money(order.refund)} sudah dikembalikan</strong>{last?.refundedAt&&` pada ${formatTime(last.refundedAt)}`} ke rekening atau dompet digital asal.</>:<><strong>Pengembalian dana {money(order.refund)} sedang diproses.</strong> Dikirim ke rekening atau dompet digital asal paling lambat {formatDate(last.refundBy!)}.</>}</p>:order.paid>0?<p>DP tidak dikembalikan. Draf yang sudah jadi tetap diserahkan lewat WhatsApp.</p>:<p>Tidak ada pembayaran yang perlu dikembalikan.</p>}
  </section>;
- if(last?.status==='ditolak')return <section className="notice-panel" aria-label="Pembatalan"><h2>Pesanan dilanjutkan</h2><p>Pengajuan pembatalan belum bisa disetujui: {last.answer}</p></section>;
+ if(last?.status==='ditolak')return order.closedAt?null:<section className="notice-panel" aria-label="Pembatalan"><h2>Pesanan dilanjutkan</h2><p>Pengajuan pembatalan belum bisa disetujui: {sentence(last.answer??'')}</p></section>;
  if(last?.status!=='menunggu')return null;
  return <section className="notice-panel" aria-label="Pembatalan"><h2>Pembatalan sedang diperiksa tim</h2>
   <p>Diajukan {formatTime(last.createdAt)} dengan alasan: {last.reason}</p>
@@ -34,7 +34,7 @@ export function CancelNotice({order,orderKey,update}:Shared){
 }
 
 export function CancelForm({order,orderKey,update}:Shared){
- const {mode,late}=order.cancel,onlyLate=order.status==='lunas',[lateReason,setLateReason]=useState(onlyLate),{busy,error,send}=useRequest(update);
+ const {mode,late}=order.cancel,onlyLate=order.status==='lunas',[blamed,setBlamed]=useState(false),lateReason=late&&(onlyLate||blamed),{busy,error,send}=useRequest(update);
  if(!mode)return null;
  function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
@@ -42,7 +42,7 @@ export function CancelForm({order,orderKey,update}:Shared){
   void send(()=>api('orders/cancel/',{key:orderKey,body:{mode,kind:lateReason?'terlambat':'pelanggan',reason:fields.get('reason'),consent:fields.has('consent')}}));
  }
  return <section className="block cancel-block"><details><summary>{mode==='langsung'?'Batalkan pesanan':'Ajukan pembatalan'}</summary><form className="stack" onSubmit={submit}>
-  {late&&!onlyLate&&<label className="field">Penyebab<select value={lateReason?'terlambat':'pelanggan'} onChange={event=>setLateReason(event.target.value==='terlambat')}><option value="pelanggan">Saya tidak jadi memesan</option><option value="terlambat">Pengerjaan melewati tenggat</option></select></label>}
+  {late&&!onlyLate&&<label className="field">Penyebab<select value={lateReason?'terlambat':'pelanggan'} onChange={event=>setBlamed(event.target.value==='terlambat')}><option value="pelanggan">Saya tidak jadi memesan</option><option value="terlambat">Pengerjaan melewati tenggat</option></select></label>}
   <p>{mode==='langsung'?'Belum ada pembayaran, jadi pesanan bisa langsung dibatalkan tanpa biaya. Pesanan yang sudah dibatalkan tidak bisa dibuka kembali.':
    lateReason?'Tim memeriksa penyebabnya paling lambat 2 hari kerja. Bila keterlambatan berasal dari kami, uang yang sudah dibayar kembali 100%. Bila bahan darimu yang terlambat, tenggat mundur tanpa pengembalian dana.':
    workStages.includes(order.status)?'Pengerjaan sudah dimulai. Bila pembatalan disetujui, DP tidak kembali dan draf yang sudah jadi tetap diserahkan. Tim menjawab paling lambat 2 hari kerja.':

@@ -16,6 +16,7 @@ export function safeWrite(key:string,value:unknown){try{if(value===undefined)loc
 type SavedOrder={code:string;key:string};
 export const savedOrders=()=>{const list=safeRead<unknown>('orders',[]);return Array.isArray(list)?list.filter((entry):entry is SavedOrder=>/^[a-f0-9]{32}$/.test(entry?.key)&&typeof entry.code==='string'):[]};
 export const rememberOrder=(order:SavedOrder)=>safeWrite('orders',[{code:order.code,key:order.key},...savedOrders().filter(entry=>entry.code!==order.code)].slice(0,10));
+export const forgetOrder=(key:string)=>safeWrite('orders',savedOrders().filter(entry=>entry.key!==key));
 export function download(name:string,content:string,type='text/plain'){const uri=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=uri;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(uri),1000)}
 export function Provider({children}:{children:ReactNode}){
  const [cart,setCart]=useState<CartEntry[]>([]),[ready,setReady]=useState(false),[dark,setDark]=useState(false);

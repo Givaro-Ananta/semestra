@@ -16,7 +16,7 @@ export function OrderDocument(){
    setData({order,invoice,receipt,key});
   }).catch(cause=>setError(cause.message));
  },[]);
- if(!data)return <main className="document-page">{error?<p role="alert">{error}</p>:<p role="status">Memuat dokumen…</p>}</main>;
+ if(!data)return <main className="document-page">{error?<div className="empty-state"><h1>Dokumen tidak bisa dibuka.</h1><p role="alert">{error}</p><a className="solid-link" href="/pesanan/">Cek pesanan</a></div>:<p role="status">Memuat dokumen…</p>}</main>;
  const {order,invoice,receipt:isReceipt,key}=data,{data:content,receipt}=invoice;
  return <main className="document-page">
   <div className="actions no-print"><a className="outline-link" href={'/pesanan/#'+key}>Kembali ke pesanan</a><button className="solid-link" onClick={()=>window.print()}>Cetak atau simpan PDF</button></div>
@@ -27,7 +27,7 @@ export function OrderDocument(){
    <dl className="details">
     <div><dt>Pelanggan</dt><dd>{order.name}<span>{order.phone}</span></dd></div>
     <div><dt>Kode pesanan</dt><dd>{order.code}</dd></div>
-    <div><dt>Status</dt><dd><strong>{invoice.status==='void'?'Dibatalkan':isReceipt?(receipt!.remaining===0?'Lunas':'DP diterima'):invoice.status==='paid'?'Sudah dibayar':'Belum dibayar'}</strong></dd></div>
+    <div><dt>Status</dt><dd><strong>{invoice.status==='void'?'Dibatalkan':isReceipt?(receipt!.remaining===0?'Lunas':invoice.kind==='dp'?'DP diterima':'Pembayaran diterima'):invoice.status==='paid'?'Sudah dibayar':'Belum dibayar'}</strong></dd></div>
     {isReceipt?<>
      <div><dt>Tanggal diterima</dt><dd>{formatDate(receipt!.receivedAt)}</dd></div>
      <div><dt>Untuk invoice</dt><dd>{invoice.number}</dd></div>
@@ -37,7 +37,7 @@ export function OrderDocument(){
      <div><dt>Tanggal terbit</dt><dd>{formatDate(invoice.issuedAt)}</dd></div>
      <div><dt>Batas bayar</dt><dd>{formatDate(invoice.dueAt)}</dd></div>
      <div><dt>Tenggat pengerjaan</dt><dd>{formatDate(content.deadline)}</dd></div>
-     <div><dt>Tarif</dt><dd>{content.rate==='express'?'Kilat':'Reguler'}</dd></div>
+     {content.rate&&<div><dt>Tarif</dt><dd>{content.rate==='express'?'Kilat':'Reguler'}</dd></div>}
     </>}
    </dl>
    <table className="price-table"><thead><tr><th scope="col">Keterangan</th><th scope="col">Nominal</th></tr></thead><tbody>

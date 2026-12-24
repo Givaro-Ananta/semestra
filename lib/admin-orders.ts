@@ -1,10 +1,11 @@
-import {daysUntil,itemLabel,jakartaDate} from './checkout';
-import {money,services} from './content';
+import {daysUntil,itemLabel,jakartaDate,orderRate,quoteFixedOrder} from './checkout';
+import {money} from './content';
 import {RequestError} from './guard';
 import {answerCancel,closeOrder,markRefunded,openRequests,pendingCancel,refundDue,refundFor,refundPaidAt} from './cancel';
+import {addRevision,approveDraft,closeDraft,draftAction} from './drafts';
 import {closePayments} from './midtrans';
 import {notify} from './notices';
-import {acceptInvoice,createOrder,eraseCustomer,invoicesOf,issueInvoice,log,orderByCode,orderValue,orderView,paidTotal,parseExtras,parseItems,setStatus,text,type OrderRow} from './orders';
+import {acceptInvoice,chosenMethod,createOrder,eraseCustomer,invoicesOf,issueInvoice,log,orderByCode,orderValue,orderView,paidTotal,parseExtras,parseItems,readLink,setStatus,text,type OrderRow} from './orders';
 import {all,isSandbox,one,run,transaction} from './store';
 import {requireFinance} from './auth';
 import {formatDate,isMethod,methodLabel,payState,statusLabel,type AdminOrder,type CancelKind,type EventView,type Member,type OrderStatus,type OrderSummary} from './order-view';
@@ -40,11 +41,22 @@ function expect(order:OrderRow,allowed:OrderStatus[]){
 
 export function members():Member[]{
   const active=all<{assignees:string}>("SELECT assignees FROM orders WHERE status IN ('dikerjakan','revisi','cek-kualitas')").flatMap(order=>(JSON.parse(order.assignees) as Share[]).map(share=>share.id));
-  return all<{id:number;name:string}>('SELECT id,name FROM users WHERE active=1 ORDER BY name').map(({id,name})=>({id,name,activeProjects:active.filter(user=>user===id).length}));
+  return all<{id:number;name:string;ready:number}>('SELECT id,name,password IS NOT NULL AS ready FROM users WHERE active=1 ORDER BY name').map(({id,name,ready})=>({id,name,ready:Boolean(ready),activeProjects:active.filter(user=>user===id).length}));
+}
+
+// Pengecek: anggota di luar pengerja. Bila tidak ada, cek silang oleh anggota selain yang mengirim hasil.
+// Akun tanpa kata sandi belum bisa mengecek
+function checkers(order:OrderRow){
+  if(order.status!=='cek-kualitas')return [];
+  const assigned=parseShares(order).map(share=>share.id),ready=members().filter(member=>member.ready);
+  const sender=one<{actor:string}>('SELECT actor FROM events WHERE orderId=? AND text=? ORDER BY id DESC LIMIT 1',order.id,`Status menjadi ${statusLabel['cek-kualitas']}.`)?.actor;
+  const outside=ready.filter(member=>!assigned.includes(member.id)),cross=ready.filter(member=>member.name!==sender);
+  return (outside.length?outside:cross.length?cross:ready).map(({id,name})=>({id,name}));
 }
 
 export function listOrders():OrderSummary[]{
   const people=names(),asking=openRequests();
+  const drafts=new Map(all<{orderId:string;status:string}>('SELECT orderId,status FROM drafts WHERE id IN (SELECT MAX(id) FROM drafts GROUP BY orderId)').map(row=>[row.orderId,row.status]));
   const flagged=new Set(all<{orderId:string}>("SELECT i.orderId FROM payments p JOIN invoices i ON i.id=p.invoiceId WHERE p.status='review'").map(row=>row.orderId));
   const proofs=new Set(all<{orderId:string}>("SELECT i.orderId FROM invoices i WHERE i.status='open' AND EXISTS (SELECT 1 FROM file_meta m WHERE m.invoiceId=i.id AND m.rejected IS NULL)").map(row=>row.orderId));
   const late=new Set(all<{orderId:string}>("SELECT orderId FROM invoices WHERE status='open' AND dueAt<?",Date.now()).map(row=>row.orderId));
@@ -55,7 +67,7 @@ export function listOrders():OrderSummary[]{
     pay:payState({status:order.status,paid,balance:order.total===null?null:Math.max(0,orderValue(order)-paid)}),
     assignees:parseShares(order).map(share=>people.get(share.id)??'?'),
     alert:asking.has(order.id)?'Minta batal':refundDue(order)?'Refund belum dikirim':flagged.has(order.id)?'Pembayaran perlu ditinjau':proofs.has(order.id)?'Bukti bayar masuk':late.has(order.id)?'Lewat batas bayar':order.status==='terdaftar'?'Perlu diterima':
-      [...working,'dp-diterima'].includes(order.status)&&order.deadline<jakartaDate()?'Lewat tenggat':'',
+      [...working,'dp-diterima'].includes(order.status)&&order.deadline<jakartaDate()?'Lewat tenggat':({'dp-diterima':'Tentukan pengerja','cek-kualitas':order.checkedBy?'Kirim tagihan pelunasan':'Perlu dicek',lunas:paid<orderValue(order)?'Menunggu biaya tambahan':'Serahkan file',...(drafts.get(order.id)==='disetujui'?{dikerjakan:'Draf disetujui',revisi:'Draf disetujui'}:drafts.get(order.id)==='revisi'?{revisi:'Revisi diminta'}:{})} as Partial<Record<OrderStatus,string>>)[order.status]??'',
    };
   });
 }
@@ -63,11 +75,13 @@ export function listOrders():OrderSummary[]{
 export function adminView(order:OrderRow):AdminOrder{
   const people=names();
   return {
-    ...orderView(order),key:order.key,source:order.source,checkedBy:order.checkedBy,keepData:Boolean(order.keepData),purged:order.purgedAt!==null,split:honorSplit(),
+    ...orderView(order),key:order.key,source:order.source,checkedBy:order.checkedBy,checkers:checkers(order),keepData:Boolean(order.keepData),purged:order.purgedAt!==null,split:honorSplit(),
     assignees:parseShares(order).map(share=>({...share,name:people.get(share.id)??'?'})),
     events:all<EventView>('SELECT at,actor,text,shared FROM events WHERE orderId=? ORDER BY id DESC',order.id).map(event=>({...event})),
   };
 }
+
+const saveResult=(id:string,url:string)=>run('INSERT INTO results(orderId,url) VALUES(?,?) ON CONFLICT(orderId) DO UPDATE SET url=excluded.url',id,url);
 
 export async function runAction(actor:Actor,body:Record<string,unknown>){
   if(body.action==='create')return createOrder(body,'admin',actor.name).id;
@@ -104,12 +118,13 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
   const finalIssued=()=>invoicesOf(id).some(entry=>entry.kind==='pelunasan'&&entry.status!=='void');
 
   // Pekerjaan berhenti dulu selama pengajuan pembatalan belum dijawab
-  if(['quote','assign','progress','revision','extra','extra-remove','check','final','complete','cancel'].includes(String(body.action))&&pendingCancel(id))throw new RequestError('Jawab dulu pengajuan pembatalan pelanggan.',409);
+  if(['quote','assign','progress','revision','draft','revision-reject','extra','extra-remove','check','final','complete','cancel'].includes(String(body.action))&&pendingCancel(id))throw new RequestError('Jawab dulu pengajuan pembatalan pelanggan.',409);
 
   switch(body.action){
     case 'quote':{
       requireFinance(actor);
       expect(order,['diskusi','terdaftar']);
+      if(daysUntil(order.deadline)===null)throw new RequestError('Tenggatnya sudah lewat. Sepakati tenggat baru, lalu ubah di Tindakan lain.',409);
       const total=amount(body.total,1000),rate=body.rate==='express'?'express':'regular';
       run('UPDATE orders SET total=?,rate=? WHERE id=?',total,rate,id);
       if(order.status==='terdaftar'&&!invoicesOf(id).length)note('Pesanan diterima tim.',true);
@@ -120,7 +135,10 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
       requireFinance(actor);
       const invoice=openInvoice();
       if(body.checked!==true)throw new RequestError('Cocokkan dulu dengan mutasi merchant.',400);
-      acceptInvoice(invoice.id,`${isMethod(body.method)?methodLabel[body.method]:'QR'}, ${isSandbox()?'uji coba, bukan pembayaran asli':'dicek di mutasi'}`,actor.name);
+      // Pilihan pelanggan didahulukan. Admin hanya mengisinya bila pembayaran tidak lewat website
+      const method=chosenMethod(invoice.id)??(isMethod(body.method)?body.method:null);
+      if(!method)throw new RequestError('Pilih uangnya masuk lewat QR atau transfer GoPay.',400);
+      acceptInvoice(invoice.id,`${methodLabel[method]}, ${isSandbox()?'uji coba, bukan pembayaran asli':'dicek di mutasi'}`,actor.name);
       return;
     }
     case 'reject-proof':{
@@ -155,23 +173,25 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
     case 'progress':{
       expect(order,working);
       if(body.status!=='dikerjakan'&&body.status!=='cek-kualitas')throw new RequestError('Status tidak dikenal.',400);
+      if(body.status==='cek-kualitas')approveDraft(order,actor.name,body.chat===true);
       run('UPDATE orders SET status=?,checkedBy=NULL WHERE id=?',body.status,id);
       note(`Status menjadi ${statusLabel[body.status]}.`,true);
       if(body.status==='cek-kualitas')notify(id,'Siap dicek anggota yang tidak mengerjakannya, paling lambat 1x24 jam.');
       return;
     }
+    // Revisi yang diminta di luar website
     case 'revision':{
       expect(order,working);
-      const count=order.revisions+1;
-      run("UPDATE orders SET status='revisi',revisions=?,checkedBy=NULL WHERE id=?",count,id);
-      if(count<=2){note(`Revisi ${count} dari 2 revisi gratis.`,true);return}
-      const service=services.find(entry=>entry.id===body.service&&parseItems(order).some(item=>item.id===entry.id));
-      if(!service)throw new RequestError('Pilih layanan yang direvisi untuk menentukan biayanya.',400);
-      const fee=Number(service.revision.replace(/\D/g,''));
-      run('UPDATE orders SET extras=? WHERE id=?',JSON.stringify([...parseExtras(order),{label:`Revisi ke-${count} ${service.title}`,amount:fee}]),id);
-      note(`Revisi ke-${count}, biaya ${money(fee)} masuk ke invoice pelunasan.`,true);
+      const request=text(body.text,1500);
+      addRevision(order,body.service,undefined,actor.name);
+      closeDraft(id,request);
+      if(request)note(`Permintaan revisi lewat WhatsApp: ${request}`);
       return;
     }
+    case 'draft':
+    case 'revision-reject':
+      draftAction(actor.name,order,body);
+      return;
     case 'extra':{
       requireFinance(actor);
       const extra={label:required(body.label,120,'Keterangan'),amount:amount(body.amount,500)};
@@ -198,8 +218,8 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
     }
     case 'check':{
       expect(order,['cek-kualitas']);
-      const assigned=parseShares(order).map(share=>share.id),others=members().some(member=>!assigned.includes(member.id));
-      if(assigned.includes(actor.id)&&others)throw new RequestError('Pengecekan dilakukan anggota yang tidak mengerjakan pesanan ini.',403);
+      const allowed=checkers(order);
+      if(!allowed.some(member=>member.id===actor.id))throw new RequestError(`Hasil ini dicek ${allowed.map(member=>member.name).join(' atau ')}.`,403);
       run('UPDATE orders SET checkedBy=? WHERE id=?',actor.name,id);
       note('Hasil lolos cek kualitas.');
       return;
@@ -214,8 +234,17 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
     case 'complete':{
       expect(order,['lunas']);
       if(invoicesOf(id).some(entry=>entry.status==='open'))throw new RequestError('Masih ada invoice tambahan yang belum dibayar.',409);
+      const link=body.chat===true?null:readLink(body.link);
+      if(link)saveResult(id,link);
       run("UPDATE orders SET status='selesai',closedAt=? WHERE id=?",Date.now(),id);
-      note('File final diserahkan. Pesanan selesai.',true);
+      note(link?'File hasil diserahkan di halaman pesanan. Pesanan selesai.':'File hasil diserahkan lewat WhatsApp. Pesanan selesai.',true);
+      return;
+    }
+    case 'result':{
+      expect(order,['selesai','dibagi']);
+      if(order.purgedAt)throw new RequestError('Data pesanan ini sudah dihapus.',409);
+      saveResult(id,readLink(body.link));
+      note('Tautan file hasil diperbarui.',true);
       return;
     }
     case 'shared':{
@@ -247,6 +276,11 @@ function applyAction(actor:Actor,order:OrderRow,body:Record<string,unknown>){
       const deadline=text(body.deadline,10),reason=required(body.note,200,'Alasan');
       if(daysUntil(deadline)===null)throw new RequestError('Tenggat harus hari ini atau setelahnya.',400);
       run('UPDATE orders SET deadline=? WHERE id=?',deadline,id);
+      // Selama belum ditagih, paket dan harga katalog ikut tenggat baru
+      if(['diskusi','terdaftar'].includes(order.status)){
+        const items=parseItems(order),quote=order.source==='web'?quoteFixedOrder(items,deadline):null;
+        run('UPDATE orders SET rate=?,total=? WHERE id=?',orderRate(items,deadline),quote?.total??order.total,id);
+      }
       note(`Tenggat menjadi ${formatDate(deadline)}: ${reason}`,true);
       return;
     }

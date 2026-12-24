@@ -4,6 +4,7 @@ import {RequestError} from './guard';
 import {notify} from './notices';
 import {log,orderByCode,paidTotal,text,type OrderRow} from './orders';
 import {all,one,run,transaction} from './store';
+import {sentence} from './order-view';
 import type {CancelKind,CancelState,CancelView,OrderStatus} from './order-view';
 
 type Row={id:number;orderId:string;kind:CancelKind;stage:OrderStatus;reason:string;status:CancelView['status'];answer:string|null;createdAt:number;answeredAt:number|null;refundedAt:number|null};
@@ -23,8 +24,15 @@ function workdaysAfter(start:number,count:number){
 // Bukti atau pembayaran yang belum dicocokkan berarti uangnya mungkin sudah dikirim
 const unverified=(orderId:string)=>Boolean(one("SELECT 1 FROM invoices i WHERE i.orderId=? AND i.status='open' AND (EXISTS (SELECT 1 FROM file_meta m WHERE m.invoiceId=i.id AND m.rejected IS NULL) OR EXISTS (SELECT 1 FROM payments p WHERE p.invoiceId=i.id AND p.status='review'))",orderId));
 
+// Draf atau tagihan pelunasan yang dikirim sebelum tenggat berarti giliran pelanggan, bukan keterlambatan tim
+function onCustomer(order:OrderRow){
+  const sent=order.status==='menunggu-pelunasan'?one<{at:number}>("SELECT issuedAt AS at FROM invoices WHERE orderId=? AND kind='pelunasan' AND status='open'",order.id)
+    :order.status==='dikerjakan'?one<{at:number}>("SELECT createdAt AS at FROM drafts WHERE orderId=? AND status='menunggu' ORDER BY id DESC LIMIT 1",order.id):null;
+  return Boolean(sent&&jakartaDate(new Date(sent.at))<=order.deadline);
+}
+
 export function cancelState(order:OrderRow):CancelState{
-  const paid=paidTotal(order.id),last=lastOf(order.id),late=paid>0&&!closed.includes(order.status)&&order.deadline<jakartaDate();
+  const paid=paidTotal(order.id),last=lastOf(order.id),late=paid>0&&!closed.includes(order.status)&&order.deadline<jakartaDate()&&!onCustomer(order);
   const used=one<{count:number}>('SELECT COUNT(*) AS count FROM cancellations WHERE orderId=?',order.id)!.count;
   const free=!closed.includes(order.status)&&last?.status!=='menunggu'&&used<maxRequests&&!order.purgedAt;
   return {
@@ -51,7 +59,7 @@ export function closeOrder(order:OrderRow,{kind,reason,refund,actor,answer=null}
   if(request)run("UPDATE cancellations SET status='disetujui',answer=?,answeredAt=? WHERE id=?",answer,now,request.id);
   else run("INSERT INTO cancellations(orderId,kind,stage,reason,status,answer,createdAt,answeredAt) VALUES(?,?,?,?,'disetujui',?,?,?)",id,kind,order.status,reason,answer,now,now);
   const declined=kind==='studio'&&['diskusi','terdaftar'].includes(order.status);
-  log(id,actor,`${request?'Pembatalan disetujui':declined?'Pesanan tidak dapat diterima':'Pesanan dibatalkan'}: ${reason}${paid?` Pengembalian dana ${money(refund)}.`:''}`,true);
+  log(id,actor,`${request?'Pembatalan disetujui':declined?'Pesanan tidak dapat diterima':'Pesanan dibatalkan'}: ${paid?sentence(reason):reason}${paid?` Pengembalian dana ${money(refund)}.`:''}`,true);
   notify(id,refund?`Dibatalkan. Kirim pengembalian dana ${money(refund)} ke rekening asal, paling lambat ${refundDays} hari.`:`Pesanan dibatalkan ${kind==='studio'?'tim':'pelanggan'}.`);
 }
 

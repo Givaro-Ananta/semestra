@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {useRef,useState,FormEvent} from 'react';
 import {adminWhatsAppUrl,money,services} from '../lib/content';
-import {itemLabel,jakartaDate,offerRow,quoteFixedOrder} from '../lib/checkout';
+import {daysUntil,itemLabel,itemPrice,jakartaDate,offerRow,orderRate,quoteFixedOrder,rateLabel} from '../lib/checkout';
 import {api,ApiError} from '../lib/order-view';
 import {PageHead,rememberOrder,safeWrite,useSite} from './shared';
 import {ServiceGrid,ServiceIcon} from './service-grid';
@@ -27,12 +27,13 @@ export function Cart(){
  return <section className="page-wrap"><PageHead title="Rencana pesanan" description="Pilihan jasa tersimpan di browser ini dan belum dikirim ke admin."/>
  {!ready?<OrderFallback path="/cart/"/>:cart.length===0?<div className="empty-state"><h2>Belum ada jasa yang dipilih.</h2><div className="actions"><Link className="solid-link" href="/services">Pilih layanan</Link><Link className="outline-link" href="/pesanan">Cek pesanan yang sudah dikirim</Link></div></div>:<div className="cart-layout"><div className="cart-lines">{cart.map(e=>{const s=services.find(p=>p.id===e.id)!;const row=s.rows.find(r=>r.name===e.offer)!;return <article className="cart-line" key={e.id+e.offer}><ServiceIcon id={s.id}/><div><p className="small-text">{s.title}</p><h2>{e.offer}</h2><p className="preserve-lines">{row.price}</p>{(row.price.includes('/slide')||row.price.includes('/halaman'))&&<p>Jumlah: {e.qty} {row.price.includes('/slide')?'slide':'halaman'}</p>}<p className="preserve-lines">{row.time}</p></div><div><Link className="text-link" href={'/layanan/'+s.id}>Ubah</Link><button className="text-button" onClick={()=>remove(e.id,e.offer)} aria-label={'Hapus '+e.offer}>Hapus</button></div></article>})}</div><aside className="summary"><h2>{cart.length} sub-jasa</h2><p>Total jasa bertarif tetap langsung ditampilkan. Untuk jasa lainnya, admin akan mengirimkan penawaran harga.</p><Link href="/checkout" className="solid-link">Tinjau pesanan</Link><Link href="/services" className="text-link">Tambah jasa lain</Link></aside></div>}</section>
 }
-const orderFields:[string,string][]=[['name','Nama'],['phone','WhatsApp'],['email','Email'],['org','Kampus atau usaha'],['deadline','Tenggat'],['brief','Rincian kebutuhan'],['materials','Bahan']];
+const orderFields:[string,string][]=[['name','Nama'],['phone','WhatsApp'],['email','Email'],['org','Kampus atau usaha'],['deadline','Tenggat'],['brief','Rincian kebutuhan']];
 export function Checkout(){
  const {cart,ready}=useSite();
  const [deadline,setDeadline]=useState(''),[sending,setSending]=useState(false),[error,setError]=useState(''),[offline,setOffline]=useState(false);
  const attempt=useRef({id:'',details:''}),form=useRef<HTMLFormElement>(null);
  const fixed=cart.every(item=>offerRow(item)?.fixedRate),quote=fixed?quoteFixedOrder(cart,deadline):null;
+ const days=daysUntil(deadline),rate=orderRate(cart,deadline),packed=cart.some(item=>offerRow(item)?.fixedRate||offerRow(item)?.pack);
  const values=()=>Object.fromEntries(Array.from(new FormData(form.current!).entries()).map(([name,value])=>[name,String(value).trim()]));
 
  async function submit(event:FormEvent<HTMLFormElement>){
@@ -60,7 +61,7 @@ export function Checkout(){
  }
 
  return <section className="page-wrap">
-  <PageHead title="Tinjau pesanan" parent={['Rencana pesanan','/cart']} description="Lengkapi data pesananmu. Setelah dikirim, kamu menerima kode untuk memantau pesanan, membayar, dan mengunggah bahan."/>
+  <PageHead title="Tinjau pesanan" parent={['Rencana pesanan','/cart']} description="Lengkapi data pesananmu. Setelah dikirim, kamu bisa mengirim bahan, membayar, dan memantau pesanan di satu halaman."/>
   {!ready?<OrderFallback path="/checkout/"/>:!cart.length?<div className="empty-state">
    <h2>Rencana pesanan masih kosong.</h2><Link className="solid-link" href="/services">Pilih layanan</Link>
   </div>:<form className="checkout-layout" ref={form} onSubmit={submit}>
@@ -73,20 +74,20 @@ export function Checkout(){
      <label className="field">Kampus atau usaha (opsional)<input name="org" autoComplete="organization" maxLength={120}/></label>
     </div>
     <label className="field">Tenggat<input type="date" name="deadline" min={jakartaDate()} required value={deadline} onChange={event=>setDeadline(event.target.value)}/></label>
+    <p className="rate-note" role="status">{days===null?(packed?'Paket ditentukan otomatis. Tenggat 7 hari atau lebih termasuk Reguler, kurang dari 7 hari termasuk Kilat.':'Pilih tanggal saat hasilnya kamu butuhkan.'):<>{rate?<strong>Paket {rateLabel[rate]}</strong>:<strong>Tanpa pilihan paket</strong>}{days?`, tenggat ${days} hari lagi.`:', tenggat hari ini.'}{!rate&&' Tim memastikan dulu tenggatnya bisa dikerjakan.'}</>}</p>
     <label className="field">Rincian kebutuhan<textarea name="brief" rows={5} maxLength={3000} required/></label>
-    <label className="field">Tautan bahan (opsional)<input name="materials" maxLength={500} placeholder="Misalnya tautan Google Drive"/></label>
-    <p className="small-text">File bisa diunggah setelah pesanan terkirim. Datamu hanya dipakai untuk pesanan ini dan dihapus 30 hari setelah selesai. <Link href="/privacy">Baca kebijakan privasi</Link></p>
+    <p className="small-text">Siapkan bahanmu. File atau tautannya dikirim satu kali di halaman berikutnya, setelah tombol Kirim pesanan ditekan. Datamu hanya dipakai untuk pesanan ini dan dihapus 30 hari setelah selesai. <Link href="/privacy">Baca kebijakan privasi</Link></p>
    </div>
    <aside className="summary">
     <h2>Rincian jasa</h2>
-    {cart.map(item=><div className="order-line" key={item.id+item.offer}><span>{services.find(service=>service.id===item.id)!.title}</span><strong>{item.offer}{offerRow(item)?.fixedRate&&<small>{item.qty} {offerRow(item)!.fixedRate!.unit}</small>}</strong></div>)}
-    {!fixed?<p>Harga jasa ini perlu dikonfirmasi. Tim mengecek pesananmu paling lambat 1x24 jam, lalu menerbitkan tagihan DP di halaman pesanan.</p>:quote?<dl className="summary-list" aria-live="polite">
-     <div><dt>Tarif</dt><dd>{quote.rate==='express'?'Kilat':'Reguler'}</dd></div>
+    {cart.map(item=><div className="order-line" key={item.id+item.offer}><span>{services.find(service=>service.id===item.id)!.title}</span><strong>{item.offer}{offerRow(item)?.fixedRate&&<small>{item.qty} {offerRow(item)!.fixedRate!.unit}</small>}{!fixed&&days!==null&&<small>{itemPrice(item,deadline)}</small>}</strong></div>)}
+    {!fixed?<p>{rate&&`Harga di atas mengikuti paket ${rateLabel[rate]}. `}Harga jasa ini perlu dikonfirmasi. Tim mengecek pesananmu paling lambat 1x24 jam, lalu menerbitkan tagihan DP di halaman pesanan.</p>:quote?<dl className="summary-list" aria-live="polite">
+     <div><dt>Paket</dt><dd>{rateLabel[quote.rate]}</dd></div>
      <div><dt>Total</dt><dd>{money(quote.total)}</dd></div>
      <div><dt>DP 50%</dt><dd>{money(quote.amount)}</dd></div>
      <div><dt>Sisa pembayaran</dt><dd>{money(quote.total-quote.amount)}</dd></div>
-    </dl>:<p role="status">Pilih tenggat untuk menghitung total. Tarif kilat berlaku untuk tenggat kurang dari 7 hari.</p>}
-    {fixed&&quote&&<p>Belum perlu membayar sekarang. Tagihan DP terbit setelah pesanan diterima tim, paling lambat 1x24 jam.</p>}
+    </dl>:<p>Pilih tenggat untuk menghitung total.</p>}
+    {fixed&&quote&&<p>Belum perlu membayar sekarang. Setelah pesanan diterima tim, paling lambat 1x24 jam, kamu memilih bayar lewat QR atau transfer GoPay.</p>}
     {error&&<p role="alert">{error}</p>}
     <button className="solid-link" type="submit" disabled={sending||fixed&&!quote}>{sending?'Mengirim pesanan…':'Kirim pesanan'}</button>
     {offline&&<button className="outline-link" type="button" onClick={sendWhatsApp}>Kirim lewat WhatsApp</button>}

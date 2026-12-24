@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {services} from '../../lib/content';
 import {itemLabel,jakartaDate,offerRow} from '../../lib/checkout';
-import {api,ApiError,formatDate,formatTime,payLabel,statusLabel,type AdminUser,type OrderSummary,type PayState,type ReviewView,type SyncState} from '../../lib/order-view';
+import {api,ApiError,formatDate,formatTime,payLabel,payText,statusText,type AdminUser,type OrderSummary,type PayState,type ReviewView,type SyncState} from '../../lib/order-view';
 import {Brand} from '../logo';
 import {useSite} from '../shared';
 import {Stars} from '../order-status';
@@ -17,17 +17,21 @@ export function AdminApp(){
  const [view,setView]=useState<View>('pesanan'),[code,setCode]=useState('');
  const {dark,toggleTheme}=useSite();
  useEffect(()=>{
-  const setup=/^#([a-f0-9]{64})$/.exec(window.location.hash)?.[1];
   // Token aktivasi langsung dihapus dari alamat supaya tidak tersimpan di riwayat
-  if(setup){setToken(setup);history.replaceState(null,'','/admin/');setChecked(true)}
-  const read=()=>{const next=/^#(SM-[A-Z0-9-]+)$/.exec(window.location.hash)?.[1]??'';setCode(next);if(next)setView('pesanan')};
+  const activation=()=>{
+   const setup=/^#([a-f0-9]{64})$/.exec(window.location.hash)?.[1];
+   if(setup){setToken(setup);setUser(null);setError('');history.replaceState(null,'','/admin/');setChecked(true)}
+   return Boolean(setup);
+  };
+  const setup=activation();
+  const read=()=>{if(activation())return;const next=/^#(SM-[A-Z0-9-]+)$/.exec(window.location.hash)?.[1]??'';setCode(next);if(next)setView('pesanan')};
   read();
   window.addEventListener('hashchange',read);
   if(!setup)api<{user:AdminUser}>('admin/session/').then(result=>setUser(result.user)).catch(cause=>{if(!(cause instanceof ApiError&&cause.status===401))setError(cause.message)}).finally(()=>setChecked(true));
   return ()=>window.removeEventListener('hashchange',read);
  },[]);
  const expired=useCallback((cause:unknown)=>{
-  if(cause instanceof ApiError&&cause.status===401)setUser(null);
+  if(cause instanceof ApiError&&cause.status===401){setUser(null);setError(cause.message)}
   return (cause as Error).message;
  },[]);
  const news=useNotices(Boolean(user),expired);
@@ -126,7 +130,7 @@ function Orders({latest,expired,create}:{latest:number;expired:(cause:unknown)=>
    <ul className="admin-orders">{shown.map(order=><li key={order.code}><a href={'#'+order.code}>
     <span><strong>{order.name}</strong><small>{order.code}</small></span>
     <span>{order.items.map(itemLabel).join(', ')}<small>Tenggat {formatDate(order.deadline)}{order.assignees.length>0&&', PJ '+order.assignees.join(', ')}</small></span>
-    <span className="order-state"><span className="badge">{statusLabel[order.status]}</span>{order.status!=='batal'&&<span className="badge pay" data-pay={order.pay}>{payLabel[order.pay]}</span>}{order.alert&&<span className="badge alert">{order.alert}</span>}</span>
+    <span className="order-state"><span className="badge">{statusText(order.status,order.pay)}</span>{order.status!=='batal'&&<span className="badge pay" data-pay={order.pay}>{payText(order.status,order.pay)}</span>}{order.alert&&<span className="badge alert">{order.alert}</span>}</span>
    </a></li>)}</ul>}
  </>
 }

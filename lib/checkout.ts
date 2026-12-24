@@ -1,6 +1,8 @@
-import {services} from './content';
+import {money,services} from './content';
 
 export type CheckoutItem={id:string;offer:string;qty:number};
+export type Rate='regular'|'express';
+export const rateLabel:Record<Rate,string>={regular:'Reguler',express:'Kilat'};
 
 export function jakartaDate(now=new Date()){
   return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
@@ -21,10 +23,29 @@ export function itemLabel(item:CheckoutItem){
   return `${service?.title??item.id} / ${item.offer}${unit?` (${item.qty} ${unit})`:''}`;
 }
 
+// Paket mengikuti tenggat sesuai katalog: kurang dari 7 hari termasuk kilat
+const rateFor=(days:number):Rate=>days<7?'express':'regular';
+
+// null bila tenggat belum sah atau semua jasanya tidak punya pilihan paket
+export function orderRate(items:CheckoutItem[],deadline:string,now=new Date()):Rate|null{
+  const days=daysUntil(deadline,now);
+  return days!==null&&items.some(item=>{const row=offerRow(item);return row?.fixedRate||row?.pack})?rateFor(days):null;
+}
+
+// Harga katalog satu jasa untuk tenggat yang dipilih
+export function itemPrice(item:CheckoutItem,deadline:string,now=new Date()){
+  const row=offerRow(item),days=daysUntil(deadline,now);
+  if(!row||days===null)return '';
+  const rate=rateFor(days);
+  if(row.fixedRate)return money(row.fixedRate[rate]*item.qty);
+  if(row.pack)return row.pack[rate]+(days<3&&row.pack.rush?`, ditambah ${row.pack.rush} karena kurang dari 3 hari`:'');
+  return row.price;
+}
+
 export function quoteFixedOrder(items:CheckoutItem[],deadline:string,now=new Date()){
   const days=daysUntil(deadline,now);
   if(days===null||!items.length)return null;
-  const rate=days<7?'express':'regular';
+  const rate=rateFor(days);
   let total=0;
   for(const item of items){
     const fixed=offerRow(item)?.fixedRate;

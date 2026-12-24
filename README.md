@@ -40,7 +40,7 @@ Jalankan satu proses Next.js di server dengan disk persisten dan HTTPS. Hosting 
 
 - Enam katalog: Desain Informatif, Laporan & Makalah, Website, Analisis Data & Statistik, Dashboard & Excel, Machine Learning & AI.
 - Rincian seluruh sub-jasa, harga, lama pengerjaan, surcharge, hasil dan ketentuan masing-masing katalog di `lib/content.ts`.
-- Rencana pesanan menyimpan sub-jasa dan jumlah slide atau halaman di browser. Checkout menghitung tarif reguler atau kilat untuk layanan harga tetap. Pesanan kustom dan layanan berharga rentang atau “mulai dari” dikonfirmasi harganya oleh admin. Semua pesanan dari website berstatus Menunggu diterima, dan tagihan DP terbit setelah admin menerimanya.
+- Rencana pesanan menyimpan sub-jasa dan jumlah slide atau halaman di browser. Paket reguler atau kilat ditentukan otomatis dari tenggat sesuai katalog (kurang dari 7 hari termasuk kilat), dan totalnya dihitung untuk layanan harga tetap. Pesanan kustom dan layanan berharga rentang atau “mulai dari” dikonfirmasi harganya oleh admin. Semua pesanan dari website berstatus Menunggu diterima, dan tagihan DP terbit setelah admin menerimanya.
 - Halaman cara order, ketentuan umum, jaminan, FAQ, privasi, dan panduan pelanggan.
 - Ilustrasi layanan digambar sebagai vektor, bukan bukti pekerjaan klien. Foto lama di `public/images` tidak lagi ditampilkan.
 - Nomor WhatsApp admin diatur di `adminWhatsAppUrl` (`lib/content.ts`). Jika nomornya diganti, buat ulang `public/images/whatsapp-admin-qr.png` dengan tautan yang sama.
@@ -54,7 +54,7 @@ Jalankan satu proses Next.js di server dengan disk persisten dan HTTPS. Hosting 
 
 ## QR dan transfer GoPay tanpa Midtrans
 
-Tanpa Server Key, halaman pesanan menawarkan dua metode, yaitu QR tetap dan transfer ke nomor GoPay. Pelanggan membayar, mengunggah bukti untuk DP atau pelunasan, lalu admin mencocokkannya dengan mutasi. Bukti yang tidak cocok bisa ditolak beserta alasannya.
+Tanpa Server Key, halaman pesanan menawarkan dua metode, yaitu QR tetap dan transfer ke nomor GoPay. Pelanggan memilih salah satunya, membayar, lalu mengunggah bukti untuk DP atau pelunasan. Pilihan itu tercatat di halaman admin dan di nota. Admin hanya mencocokkan uangnya dengan mutasi. Bukti yang tidak cocok bisa ditolak beserta alasannya.
 
 QRIS asli ada di `public/images/qris-semestra.png`. Atur `QRIS_IMAGE=/images/qris-semestra.png` dan isi `QRIS_NAME` dengan nama merchant yang muncul saat dipindai. Tanpa pengaturan itu, mode uji coba menampilkan `qris-uji-coba.svg`, yaitu QR tiruan yang tidak bisa dibayar. Mode production menolak QR tiruan. Nomor GoPay diisi di `GOPAY_NUMBER` dan nama pemiliknya di `GOPAY_NAME`. Metode yang belum diisi mengarahkan pelanggan ke WhatsApp admin dengan pesan yang sudah terisi.
 
@@ -84,8 +84,9 @@ Pesanan tersimpan dalam SQLite dan file unggahan di `.data`. Set `SEMESTRA_DATA_
 
 - Pelanggan membuka `/pesanan/` dengan kode pesanan dan 4 angka terakhir nomor WhatsApp, atau dengan tautan pribadi dari admin. Siapa pun yang memegang tautan itu bisa melihat pesanannya.
 - Invoice (`SS/INV/tahun/nomor`) dan nota (`SS/NT/tahun/nomor`) terbit berurutan dan bisa disimpan sebagai PDF. Invoice yang sudah terbit tidak diubah, melainkan dibatalkan dan diganti.
-- Bahan yang diterima: PDF, gambar, DOCX, XLSX, PPTX, CSV, TXT, dan ZIP, maksimal 10 MB per file. Isinya dicocokkan dengan ekstensi, tetapi tidak dipindai antivirus.
-- Data diri dan file dihapus otomatis 30 hari setelah pesanan selesai atau batal. Pengecekan berjalan saat server mulai dan setiap 6 jam. Cadangan lama perlu dihapus dengan jadwal yang sama.
+- File hasil diserahkan setelah lunas: admin menempel tautan Google Drive di langkah terakhir, lalu tombol unduhnya muncul di halaman pelanggan. Tautannya ikut terhapus bersama data pelanggan.
+- Bahan dikirim satu kali dari halaman pesanan sebelum pengerjaan dimulai, berupa file, tautan, atau keduanya. Bahan susulan dikirim lewat WhatsApp. File bahan dan bukti bayar tampil dulu sebagai pratinjau, bisa diganti atau dihapus, dan baru terkirim setelah tombol Kirim ditekan. Selama dikerjakan, tim menaruh tautan draf di halaman pesanan. Pelanggan menyetujuinya atau meminta revisi dari sana, dengan lampiran bila perlu. Dua revisi pertama gratis, sedangkan biaya revisi berikutnya harus disetujui dulu dan otomatis masuk ke tagihan pelunasan. Hasil baru bisa masuk cek kualitas setelah draf disetujui, lewat website atau dicatat admin dari WhatsApp. File yang diterima: PDF, gambar, DOCX, XLSX, PPTX, CSV, TXT, dan ZIP, maksimal 10 MB per file. Isinya dicocokkan dengan ekstensi, tetapi tidak dipindai antivirus.
+- Data diri dan file dihapus otomatis 30 hari setelah pesanan selesai atau batal. Selama pengembalian dananya belum ditandai terkirim, data itu ditahan supaya pelanggan masih bisa dihubungi. Pengecekan berjalan saat server mulai dan setiap 6 jam. Cadangan lama perlu dihapus dengan jadwal yang sama.
 - Ulasan hanya bisa dikirim dari pesanan yang selesai dan tampil setelah disetujui admin.
 
 ## Halaman admin
@@ -100,7 +101,7 @@ npm run admin -- nonaktif namapengguna
 npm run admin -- daftar
 ```
 
-Peran `keuangan` bisa menerbitkan invoice, memverifikasi pembayaran, dan membatalkan pesanan. Peran `anggota` mengelola pengerjaan. Nama Tampil tercantum di nota sebagai pemeriksa pembayaran. Pakai nama pengguna yang tidak mudah ditebak dan aktifkan verifikasi dua langkah di menu Akun. Isi `HONOR_SPLIT` di environment supaya rincian bagi hasil muncul.
+Peran `keuangan` bisa menerbitkan invoice, memverifikasi pembayaran, dan membatalkan pesanan. Peran `anggota` mengelola pengerjaan. Nama Tampil tercantum di nota sebagai pemeriksa pembayaran. Pakai nama pengguna yang tidak mudah ditebak dan aktifkan verifikasi dua langkah di menu Akun. Isi `HONOR_SPLIT` di environment supaya rincian bagi hasil muncul. Pembagian kerja menampilkan semua akun aktif, jadi buat akun untuk ketiga anggota.
 
 ## Keamanan
 

@@ -4,7 +4,7 @@ import {pendingCancel,refundDue,refundPaidAt} from './cancel';
 import {money} from './content';
 import {readFile} from './files';
 import {orderByCode,orderView,parseItems,type OrderRow} from './orders';
-import {formatTime,kindLabel,payLabel,payState,statusLabel,type InvoiceKind,type OrderStatus,type OrderView,type SyncState} from './order-view';
+import {beforeWork,formatTime,kindLabel,payLabel,payState,statusText,type InvoiceKind,type OrderStatus,type OrderView,type SyncState} from './order-view';
 import {all,isSandbox,one,run} from './store';
 
 type Link={text:string;url:string};
@@ -42,12 +42,13 @@ const safe=(value:Cell)=>typeof value==='string'&&/^[=+\-@\t\r\n]/.test(value)?"
 const table=({rows,...rest}:Table):Table=>({...rest,sheet:rest.sheet+(isSandbox()?' (uji coba)':''),rows:rows.map(row=>row.map(safe))});
 const localPhone=(phone:string)=>phone.replace(/\D/g,'').replace(/^62/,'0').replace(/^8/,'08');
 
+const draftTodo={menunggu:'Menunggu jawaban draf',revisi:'Kerjakan revisi',disetujui:'Kirim ke cek kualitas'};
 function todo(row:OrderRow,order:OrderView){
   if(pendingCancel(row.id))return 'Jawab pembatalan';
   if(refundDue(row))return 'Kirim pengembalian dana';
   const proof=order.invoices.find(invoice=>invoice.status==='open'&&invoice.proof&&!invoice.proof.rejected);
   if(proof)return 'Cek bukti '+({dp:'DP',pelunasan:'pelunasan',tambahan:'biaya tambahan'} as Record<InvoiceKind,string>)[proof.kind];
-  return ({diskusi:'Isi harga',terdaftar:'Terima pesanan','dp-diterima':'Mulai pengerjaan','cek-kualitas':'Cek kualitas',lunas:'Serahkan file final'} as Partial<Record<OrderStatus,string>>)[order.status]??'';
+  return ({diskusi:'Isi harga',terdaftar:'Terima pesanan','dp-diterima':'Mulai pengerjaan','cek-kualitas':row.checkedBy?'Kirim tagihan pelunasan':'Cek kualitas',lunas:order.balance?'Menunggu biaya tambahan':'Serahkan file final',...(order.draft?{dikerjakan:draftTodo[order.draft.status],revisi:draftTodo[order.draft.status]}:{})} as Partial<Record<OrderStatus,string>>)[order.status]??'';
 }
 
 function cancelNote(row:OrderRow,{cancel:{last},refund}:OrderView){
@@ -66,7 +67,7 @@ function orderTable(row:OrderRow,order:OrderView,folder:string):Table{
   return table({sheet:'Pesanan',
     head:['Nomor pesanan','Tanggal masuk','Nama','Nomor HP','Layanan','Tenggat','Total','Sudah dibayar','Sisa','Status pembayaran','Bukti DP','Bukti pelunasan','Status pengerjaan','Perlu tindakan','PJ Proyek','Tuntas pada','Pembatalan','Folder file','Diperbarui'],
     rows:[[order.code,formatTime(order.createdAt),order.name,localPhone(order.phone),order.items.map(itemLabel).join('; '),order.deadline,order.total??'',order.paid,order.status==='batal'?0:order.balance??'',
-      payLabel[payState(order)],proof('dp'),proof('pelunasan'),statusLabel[order.status],todo(row,order),(JSON.parse(row.assignees) as {id:number}[]).map(entry=>people.get(entry.id)??'?').join(', '),
+      payLabel[payState(order)],proof('dp'),proof('pelunasan'),statusText(order.status,payState(order)),todo(row,order),(JSON.parse(row.assignees) as {id:number}[]).map(entry=>people.get(entry.id)??'?').join(', '),
       order.closedAt&&order.status!=='batal'?formatTime(order.closedAt):'',cancelNote(row,order),folder?{text:'Buka folder',url:folder}:'',formatTime(Date.now())]]});
 }
 
@@ -97,9 +98,12 @@ function summaryTable():Table{
 async function pushOrder(code:string){
   const row=orderByCode(code)!,trial=isSandbox();
   if(row.purgedAt)await send({action:'remove',code,trial});
-  const waiting=all<{id:string;name:string;kind:string;invoice:InvoiceKind|null}>('SELECT f.id,f.name,f.kind,i.kind AS invoice FROM files f LEFT JOIN file_meta m ON m.fileId=f.id LEFT JOIN invoices i ON i.id=m.invoiceId WHERE f.orderId=? AND m.driveUrl IS NULL ORDER BY f.createdAt',code);
+  // Bahan dan lampiran revisi disalin ke Drive setelah pelanggan menekan Kirim, karena sebelumnya masih bisa dihapus
+  const settled=orderView(row).materialsSent||!beforeWork.includes(row.status);
+  const waiting=all<{id:string;name:string;kind:string;invoice:InvoiceKind|null;draft:string|null}>('SELECT f.id,f.name,f.kind,i.kind AS invoice,d.status AS draft FROM files f LEFT JOIN revision_files r ON r.fileId=f.id LEFT JOIN drafts d ON d.id=r.draftId LEFT JOIN file_meta m ON m.fileId=f.id LEFT JOIN invoices i ON i.id=m.invoiceId WHERE f.orderId=? AND m.driveUrl IS NULL ORDER BY f.createdAt',code)
+    .filter(file=>file.kind==='bukti'||(file.draft?file.draft!=='menunggu':settled));
   for(const file of waiting){
-    const label=file.invoice?'Bukti '+kindLabel[file.invoice]:'Bahan';
+    const label=file.invoice?'Bukti '+kindLabel[file.invoice]:file.draft?'Lampiran revisi':'Bahan';
     const {url}=await send({action:'file',code,trial,name:`${label} ${file.id.slice(0,8)} - ${file.name}`,data:readFile(file.id).toString('base64')});
     // Berkas bisa terhapus selama pengiriman, sehingga baris filenya dicek lagi
     if(url)run('INSERT INTO file_meta(fileId,driveUrl) SELECT id,? FROM files WHERE id=? ON CONFLICT(fileId) DO UPDATE SET driveUrl=excluded.driveUrl',url,file.id);

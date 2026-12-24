@@ -1,0 +1,23 @@
+{
+  "name": "semestra-studio",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "next build",
+    "start": "next start",
+    "export:android": "node scripts/export-android.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "next": "16.5.3",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,7 @@
+# Semestra Studio
+
+Jasa digital untuk mahasiswa dan UMKM. Beranda menampilkan jalur ke layanan joki tugas kuliah dan proyek usaha, mengacu pada Katalog 2027.
+
+**ENERGY 2 / RHYTHM 2 / MOTION 1.** Tipografi Manrope dan garis pemisah mempertahankan gaya editorial Semestra. Palet Petrol & Aqua: deep petrol #07363E untuk teks, panel gelap, dan tombol utama; aqua #32B6A5 untuk identitas, tombol pada panel gelap, serta interaksi; mint #A5D9D2 untuk tindakan di latar terang; dan off-white #F4F7F3 untuk latar. Tautan terang menggunakan teal yang lebih gelap agar terbaca, sedangkan jumlah pesanan nol tampil sebagai teks netral tanpa blok warna. Susunan asimetris menempatkan brief di samping judul, lalu katalog memakai baris yang sejajar agar harga awal mudah dipindai. Jarak antarbagian memisahkan tahap memilih layanan dari tahap menyiapkan kebutuhan. Perubahan warna tombol berlangsung langsung saat tema berubah agar kontras terjaga.
+
+Identitas website menggunakan nama Semestra dalam tipografi. Logo utama yang dipilih adalah Curved S dengan palet Petrol & Aqua. Aset final tanpa teks tersedia di `public/images/semestra-logo-final.png`; versi transparan pratinjau tersedia di `public/images/semestra-logo-final-transparent.png`. Spark dan alternatif palet lainnya tetap tersedia sebagai arsip konsep. Halaman pendukung menggambarkan skenario layanan dengan foto konsep yang sudah tersedia. Formulir brief menghasilkan draf lokal untuk konsultasi.

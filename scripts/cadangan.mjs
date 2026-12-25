@@ -38,16 +38,17 @@ const ask=async(action,id,body)=>JSON.parse((await call(action,id,body)).toStrin
 // Jawaban diketik di terminal. Kata sandi tidak ditampilkan
 let piped;
 async function question(text,hidden=false){
-  process.stdout.write(text);
   if(!process.stdin.isTTY){
+    process.stdout.write(text);
     piped??=createInterface({input:process.stdin})[Symbol.asyncIterator]();
     const {value=''}=await piped.next();
     process.stdout.write('\n');
     return value;
   }
   const reader=createInterface({input:process.stdin,output:process.stdout,terminal:true});
-  if(hidden)reader._writeToOutput=()=>{};
-  const answer=await new Promise((done,stop)=>{reader.question('',done);reader.once('SIGINT',()=>stop(new Error('\nDibatalkan.')))}).finally(()=>reader.close());
+  // Hanya pertanyaannya yang ditulis, ketikannya tidak
+  if(hidden)reader._writeToOutput=value=>{if(value.startsWith(text))process.stdout.write(text)};
+  const answer=await new Promise((done,stop)=>{reader.question(text,done);reader.once('SIGINT',()=>stop(new Error('\nDibatalkan.')))}).finally(()=>reader.close());
   if(hidden)process.stdout.write('\n');
   return answer;
 }

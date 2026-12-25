@@ -32,6 +32,10 @@
     "**/*.tsx"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "worker",
+    "app/api",
+    "out",
+    ".wrangler"
   ]
 }

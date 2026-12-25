@@ -1,42 +1,29 @@
-// Kelola akun admin langsung di server, lihat bagian Halaman admin di README
-import {createHash,randomBytes} from 'node:crypto';
-import {existsSync,mkdirSync} from 'node:fs';
-import {join} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
-import {schema} from '../lib/schema.mjs';
+// Kelola akun admin dari komputer sendiri, lihat docs/CLOUDFLARE.md
+import {createHmac} from 'node:crypto';
+import {existsSync} from 'node:fs';
 
-for(const file of ['.env.local','.env'])if(existsSync(file))process.loadEnvFile(file);
-const [command,username='',...rest]=process.argv.slice(2),role=rest.at(-1),name=rest.slice(0,-1).join(' ');
-const directory=process.env.SEMESTRA_DATA_DIR||join(process.cwd(),'.data');
-const mode=process.env.MIDTRANS_MODE==='production'?'production':'sandbox';
-mkdirSync(directory,{recursive:true,mode:0o700});
-const db=new DatabaseSync(join(directory,`semestra-${mode}.sqlite`));
-db.exec(schema);
-
-function link(){
-  const token=randomBytes(32).toString('hex');
-  db.prepare('UPDATE users SET setupHash=?,setupUntil=?,password=NULL,totp=NULL,totpPending=NULL WHERE username=?').run(createHash('sha256').update(token).digest('hex'),Date.now()+86_400_000,username);
-  db.prepare('DELETE FROM sessions WHERE userId=(SELECT id FROM users WHERE username=?)').run(username);
-  console.log(`Buka alamat ini di website untuk membuat kata sandi, berlaku 24 jam dan sekali pakai:\n/admin/#${token}`);
-}
-const known=()=>{
-  if(!db.prepare('SELECT 1 FROM users WHERE username=?').get(username))throw new Error(`Akun ${username||'(kosong)'} tidak ada.`);
-};
+// Ditulis tanpa tanda hubung, karena PowerShell dan npm kadang membuang --lokal sehingga perintah mengarah ke website asli
+const words=process.argv.slice(2),local=/^(--)?lokal$/.test(words.at(-1)??'')||process.env.npm_config_lokal!==undefined;
+if(/^(--)?lokal$/.test(words.at(-1)??''))words.pop();
+const file=local?'.dev.vars':'.env.produksi';
+if(existsSync(file))process.loadEnvFile(file);
+const [command,username='',...rest]=words,role=rest.at(-1),name=rest.slice(0,-1).join(' ');
+const site=(process.env.SITE_URL||(local?'http://localhost:3000':'')).replace(/\/+$/,''),secret=process.env.ADMIN_SECRET?.trim()??'';
 
 try{
-  if(command==='tambah'){
-    if(!/^[a-z0-9]{3,30}$/.test(username)||!name||!['keuangan','anggota'].includes(role))throw new Error('Contoh: npm run admin -- tambah namapengguna "Nama Tampil" anggota');
-    db.prepare('INSERT INTO users(username,name,role) VALUES(?,?,?)').run(username,name,role);
-    link();
-  }else if(command==='reset'){known();db.prepare('UPDATE users SET active=1 WHERE username=?').run(username);link()}
-  else if(command==='nonaktif'){
-    known();
-    db.prepare('UPDATE users SET active=0,setupHash=NULL WHERE username=?').run(username);
-    db.prepare('DELETE FROM sessions WHERE userId=(SELECT id FROM users WHERE username=?)').run(username);
-    console.log(`Akun ${username} dinonaktifkan.`);
-  }else if(command==='daftar')console.table(db.prepare('SELECT username AS akun,name AS nama,role AS peran,active AS aktif,password IS NOT NULL AS siap,totp IS NOT NULL AS duaLangkah FROM users').all());
-  else throw new Error('Perintah: tambah, reset, nonaktif, daftar');
+  if(secret.length<32)throw new Error('ADMIN_SECRET belum ada. Jalankan npm run siapkan dulu.');
+  if(!/^https:\/\//.test(site)&&!/^http:\/\/localhost(:\d+)?$/.test(site))throw new Error('Isi SITE_URL di .env.produksi dengan alamat website yang diawali https://. Untuk website di komputer ini, tambahkan kata lokal di akhir perintah.');
+  const body=JSON.stringify({command,username,name,role}),time=String(Date.now());
+  let response;
+  try{
+    response=await fetch(site+'/api/setup/',{method:'POST',redirect:'error',headers:{'x-setup-time':time,'x-setup-sign':createHmac('sha256',secret).update(`${time}.${body}`).digest('hex')},body});
+  }catch{throw new Error(`Website di ${site} belum bisa dihubungi.`)}
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error==='Halaman tidak ditemukan.'?'Ditolak. ADMIN_SECRET di komputer ini berbeda dengan di Cloudflare, atau jam komputer tidak tepat.':result.error??`Gagal (${response.status}).`);
+  if(result.token)console.log(`Buka alamat ini di browser untuk membuat kata sandi, berlaku 24 jam dan sekali pakai:\n${site}/admin/#${result.token}`);
+  else if(result.users)console.table(result.users);
+  else console.log(`Akun ${username} dinonaktifkan.`);
 }catch(error){
-  console.error(String(error.message).includes('UNIQUE')?`Akun ${username} sudah ada.`:error.message);
+  console.error(error.message);
   process.exitCode=1;
 }

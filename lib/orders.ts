@@ -4,9 +4,8 @@ import {money,services} from './content';
 import {RequestError} from './guard';
 import {cancelState,refundDue} from './cancel';
 import {draftView} from './drafts';
-import {removeFiles} from './files';
 import {clearNotices,notify} from './notices';
-import {all,isSandbox,one,run,store,transaction} from './store';
+import {all,isSandbox,one,run,transaction} from './store';
 import {beforeWork,isMethod,type EventView,type Extra,type FileView,type InvoiceData,type InvoiceKind,type InvoiceView,type OrderStatus,type OrderView,type PayMethod,type PaymentStatus,type ReceiptView,type ReviewView} from './order-view';
 
 export type OrderRow={
@@ -214,7 +213,6 @@ export function saveReview(order:OrderRow,body:Record<string,unknown>){
 
 // Nomor, nominal, dan status disimpan untuk pembukuan. Data pribadi dan file dihapus.
 export function eraseCustomer(order:OrderRow){
-  removeFiles(all<{id:string}>('SELECT id FROM files WHERE orderId=?',order.id).map(file=>file.id));
   transaction(()=>{
     run('DELETE FROM files WHERE orderId=?',order.id);
     run('DELETE FROM drafts WHERE orderId=?',order.id);
@@ -225,7 +223,6 @@ export function eraseCustomer(order:OrderRow){
     run("UPDATE orders SET key=NULL,requestId=NULL,fingerprint=NULL,name='Data dihapus',phone='',email='',org='',brief='',materials='',cancelReason=NULL,purgedAt=? WHERE id=?",Date.now(),order.id);
     log(order.id,'Sistem','Data pelanggan dan file dihapus.');
   });
-  store().exec('PRAGMA wal_checkpoint(TRUNCATE)');
 }
 
 // Kontak pelanggan ditahan selama pengembalian dananya belum dikirim
@@ -233,6 +230,7 @@ export function purgeExpired(now=Date.now()){
   const due=all<OrderRow>('SELECT * FROM orders WHERE closedAt IS NOT NULL AND closedAt<=? AND keepData=0 AND purgedAt IS NULL',now-retentionDays*day).filter(order=>!refundDue(order));
   for(const order of due)eraseCustomer(order);
   run('DELETE FROM sessions WHERE expiresAt<?',now);
+  run('DELETE FROM limits WHERE resetAt<?',now);
   clearNotices(now);
   return due.length;
 }

@@ -3,12 +3,17 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "build": "next build",
-    "start": "next start",
+    "dev": "npm run build && wrangler dev --port 3000",
+    "build": "next build && node scripts/rapikan-out.mjs",
+    "start": "wrangler dev --port 3000",
+    "siapkan": "node scripts/siapkan.mjs",
+    "deploy": "npm run build && wrangler deploy --secrets-file .env.produksi",
     "export:android": "node scripts/export-android.mjs",
     "admin": "node scripts/admin.mjs",
-    "notifikasi": "node scripts/telegram.mjs"
+    "cadangkan": "node scripts/cadangan.mjs simpan",
+    "pulihkan": "node scripts/cadangan.mjs pulihkan",
+    "notifikasi": "node scripts/telegram.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p worker/tsconfig.json"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
@@ -17,9 +22,11 @@
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
   }
 }

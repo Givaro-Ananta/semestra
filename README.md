@@ -10,10 +10,13 @@ Persyaratan: Node.js 22.13+ dan npm.
 
 ```bash
 npm ci
+npm run siapkan
 npm run dev
 ```
 
-Akses http://localhost:3000. Tanpa pengaturan apa pun website berjalan dalam mode uji coba. Untuk mengatur pembayaran, Google, dan notifikasi, salin `.env.example` menjadi `.env.local`, lalu isi nilainya. Berkas `.env.local` tidak boleh diunggah.
+Akses http://localhost:3000. Website berjalan di tiruan Cloudflare di komputer sendiri dalam mode uji coba, dan datanya tersimpan di `.wrangler/`. Setelah kode diubah, hentikan dengan Ctrl+C lalu jalankan `npm run dev` lagi.
+
+`npm run siapkan` membuat dua berkas pengaturan: `.dev.vars` untuk uji di komputer dan `.env.produksi` untuk website online. Keduanya berisi kunci rahasia dan tidak boleh diunggah. Daftar isinya ada di `.env.example`.
 
 ## Ekspor HTML untuk Android (offline)
 
@@ -30,11 +33,10 @@ Pengiriman pesanan, cek pesanan, pembayaran, dan ulasan memerlukan versi server.
 ## Build dan deploy
 
 ```bash
-npm run build
-npm start
+npm run deploy
 ```
 
-Jalankan satu proses Next.js di server dengan disk persisten dan HTTPS. Hosting serverless seperti Vercel tidak cocok karena pesanan disimpan di SQLite dan file pelanggan di disk yang sama.
+Website dipasang di paket gratis Cloudflare. Halaman menjadi berkas statis, sedangkan `/api/` dijalankan `worker/index.ts` bersama satu Durable Object yang menyimpan pesanan, akun, dan file di SQLite. Langkah pertama kali, batas gratis, dan cara mengatasi gangguan ada di `docs/CLOUDFLARE.md`.
 
 ## Konten dan fungsi
 
@@ -47,8 +49,8 @@ Jalankan satu proses Next.js di server dengan disk persisten dan HTTPS. Hosting 
 
 ## QRIS Midtrans
 
-1. Ambil **Server Key** dari Dashboard Midtrans pada **Sandbox**, menu **Settings**, lalu **Access Keys**. Atur `MIDTRANS_SERVER_KEY` di `.env.local` untuk pengujian lokal atau di environment server.
-2. Mulai ulang aplikasi setelah environment diubah. QRIS ditagihkan melalui GoPay sebagai acquirer. Server menagih DP 50% untuk semua pesanan, sesuai guidebook.
+1. Ambil **Server Key** dari Dashboard Midtrans pada **Sandbox**, menu **Settings**, lalu **Access Keys**. Atur `MIDTRANS_SERVER_KEY` di `.dev.vars` untuk pengujian lokal atau di `.env.produksi` untuk website online.
+2. Jalankan ulang `npm run dev` atau `npm run deploy` setelah pengaturan diubah. QRIS ditagihkan melalui GoPay sebagai acquirer. Server menagih DP 50% untuk semua pesanan, sesuai guidebook.
 3. Di pengaturan Midtrans, daftarkan alamat publik endpoint notifikasi `https://domain-semestra/api/payments/midtrans/`. Server akan memeriksa status langsung ke Midtrans sebelum memperbarui pesanan. Notifikasi tanpa tanda tangan Midtrans yang benar ditolak. Pembayaran yang belum pasti juga dicek ulang otomatis, jadi notifikasi yang tidak sampai tetap tertangkap. Uang yang masuk untuk tagihan yang sudah ditutup diberi tanda **Pembayaran perlu ditinjau** di admin. Bila Server Key baru dibuat setelah 28 Oktober 2026, isi juga `MIDTRANS_SIGNATURE_KEY` dengan Signature Secret Key dari dashboard.
 4. Setelah pengujian sandbox lulus dan QRIS produksi aktif, atur `MIDTRANS_MODE=production` dan gunakan Server Key produksi.
 
@@ -81,18 +83,19 @@ Tombol **Tanya** menjawab dari isi `lib/content.ts` tanpa layanan AI berbayar. A
 
 ## Pesanan dan data pelanggan
 
-Pesanan tersimpan dalam SQLite dan file unggahan di `.data`. Set `SEMESTRA_DATA_DIR` ke direktori persisten yang hanya dapat diakses server, dan cadangkan direktori itu. Data sandbox dan produksi terpisah.
+Pesanan, akun, dan file unggahan tersimpan di Durable Object Cloudflare yang tidak punya alamat publik. Data uji coba dan data asli terpisah, termasuk akun adminnya.
 
 - Pelanggan membuka `/pesanan/` dengan kode pesanan dan 4 angka terakhir nomor WhatsApp, atau dengan tautan pribadi dari admin. Siapa pun yang memegang tautan itu bisa melihat pesanannya.
 - Invoice (`SS/INV/tahun/nomor`) dan nota (`SS/NT/tahun/nomor`) terbit berurutan dan bisa disimpan sebagai PDF. Invoice yang sudah terbit tidak diubah, melainkan dibatalkan dan diganti.
 - File hasil diserahkan setelah lunas: admin menempel tautan Google Drive di langkah terakhir, lalu tombol unduhnya muncul di halaman pelanggan. Tautannya ikut terhapus bersama data pelanggan.
 - Bahan dikirim satu kali dari halaman pesanan sebelum pengerjaan dimulai, berupa file, tautan, atau keduanya. Bahan susulan dikirim lewat WhatsApp. File bahan dan bukti bayar tampil dulu sebagai pratinjau, bisa diganti atau dihapus, dan baru terkirim setelah tombol Kirim ditekan. Selama dikerjakan, tim menaruh tautan draf di halaman pesanan. Pelanggan menyetujuinya atau meminta revisi dari sana, dengan lampiran bila perlu. Dua revisi pertama gratis, sedangkan biaya revisi berikutnya harus disetujui dulu dan otomatis masuk ke tagihan pelunasan. Hasil baru bisa masuk cek kualitas setelah draf disetujui, lewat website atau dicatat admin dari WhatsApp. File yang diterima: PDF, gambar, DOCX, XLSX, PPTX, CSV, TXT, dan ZIP, maksimal 10 MB per file. Isinya dicocokkan dengan ekstensi, tetapi tidak dipindai antivirus.
-- Data diri dan file dihapus otomatis 30 hari setelah pesanan selesai atau batal. Selama pengembalian dananya belum ditandai terkirim, data itu ditahan supaya pelanggan masih bisa dihubungi. Pengecekan berjalan saat server mulai dan setiap 6 jam. Cadangan lama perlu dihapus dengan jadwal yang sama.
+- Data diri dan file dihapus otomatis 30 hari setelah pesanan selesai atau batal. Selama pengembalian dananya belum ditandai terkirim, data itu ditahan supaya pelanggan masih bisa dihubungi. Pengecekan berjalan setiap 6 jam. Cloudflare menyimpan riwayat database sampai 30 hari untuk pemulihan, jadi data yang sudah dihapus baru benar-benar hilang setelah itu.
+- Seluruh data bisa diunduh sebagai cadangan terkunci dengan `npm run cadangkan` dan dikembalikan dengan `npm run pulihkan`. Caranya ada di `docs/CLOUDFLARE.md`.
 - Ulasan hanya bisa dikirim dari pesanan yang selesai dan tampil setelah disetujui admin.
 
 ## Halaman admin
 
-Akun dibuat di server, lalu pemiliknya membuat kata sandi sendiri lewat tautan sekali pakai yang berlaku 24 jam.
+Akun dibuat dari komputer yang memegang `.env.produksi`, lalu pemiliknya membuat kata sandi sendiri lewat tautan sekali pakai yang berlaku 24 jam. Untuk website di komputer sendiri, tambahkan kata `lokal` di akhir perintah.
 
 ```bash
 npm run admin -- tambah namapengguna "Nama Tampil" keuangan
@@ -100,13 +103,18 @@ npm run admin -- tambah namapengguna "Nama Tampil" anggota
 npm run admin -- reset namapengguna
 npm run admin -- nonaktif namapengguna
 npm run admin -- daftar
+npm run admin -- daftar lokal
 ```
 
-Peran `keuangan` bisa menerbitkan invoice, memverifikasi pembayaran, dan membatalkan pesanan. Peran `anggota` mengelola pengerjaan. Nama Tampil tercantum di nota sebagai pemeriksa pembayaran. Pakai nama pengguna yang tidak mudah ditebak dan aktifkan verifikasi dua langkah di menu Akun. Isi `HONOR_SPLIT` di environment supaya rincian bagi hasil muncul. Pembagian kerja menampilkan semua akun aktif, jadi buat akun untuk ketiga anggota.
+Peran `keuangan` bisa menerbitkan invoice, memverifikasi pembayaran, dan membatalkan pesanan. Peran `anggota` mengelola pengerjaan. Nama Tampil tercantum di nota sebagai pemeriksa pembayaran. Pakai nama pengguna yang tidak mudah ditebak dan aktifkan verifikasi dua langkah di menu Akun. Isi `HONOR_SPLIT` di `.env.produksi` supaya rincian bagi hasil muncul. Pembagian kerja menampilkan semua akun aktif, jadi buat akun untuk ketiga anggota.
 
 ## Keamanan
 
-Header keamanan ada di `next.config.mjs`. Batas ukuran data dan pembatas permintaan ada di `lib/guard.ts`; hitungannya tersimpan di memori satu proses server. Isi `TRUSTED_PROXY_HOPS` sesuai jumlah proxy di depan aplikasi, dan jangan membuka port Next.js langsung ke internet. Contoh environment: `.env.example`.
+- Header keamanan halaman ada di `public/_headers`, untuk `/api/` di `worker/index.ts`.
+- Satu alamat internet dibatasi 300 permintaan per menit di `worker/index.ts`. Batas per tindakan, seperti masuk admin, cek pesanan, dan unggah file, ada di `lib/guard.ts`.
+- Kata sandi admin diolah di browser (PBKDF2, 600.000 putaran), lalu server menyimpan sidiknya saja. Kata sandi asli tidak pernah dikirim.
+- Pengunjung hanya boleh memakai 60% jatah tulis harian dan 800 MB penyimpanan file, supaya admin tetap bisa bekerja saat ada yang iseng.
+- Akun admin dan cadangan hanya bisa dibuat dengan perintah bertanda tangan `ADMIN_SECRET`.
 
 Konten utama: `lib/content.ts`; komponen: `components/`; tampilan: `app/globals.css`.
 

@@ -104,7 +104,7 @@ export async function api<T>(path:string,{body,key,file,signal,method}:{body?:ob
     if(signal?.aborted)throw error;
     throw new ApiError('Server belum bisa dihubungi. Periksa koneksi internet, lalu coba lagi.',0);
   }
-  const result=await response.json().catch(()=>null);
+  const result=await response.json().catch(()=>null) as (T&{error?:string})|null;
   if(!response.ok||!result)throw new ApiError(result?.error??'Permintaan belum bisa diproses. Coba lagi.',response.status);
-  return result as T;
+  return result;
 }

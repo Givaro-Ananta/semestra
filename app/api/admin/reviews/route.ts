@@ -2,8 +2,6 @@ import {currentUser} from '../../../../lib/auth';
 import {readJson,reply,RequestError,route} from '../../../../lib/guard';
 import {all,run} from '../../../../lib/store';
 
-export const runtime='nodejs';
-
 const list=()=>reply({reviews:all<object>('SELECT id,orderId,rating,text,name,service,portfolio,status,createdAt FROM reviews ORDER BY createdAt DESC LIMIT 500')});
 
 export const GET=route(request=>{

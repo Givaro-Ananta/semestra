@@ -46,6 +46,7 @@ export const serviceLimits={
 export const guarantees=[
  {by:'Kami batal sebelum pengerjaan dimulai',quote:'DP kembali 100%.'},
  {by:'Terlambat karena kesalahan kami',quote:'Uang yang sudah dibayar kembali 100%.'},
+ {by:'Pelanggan batal sebelum pengerjaan dimulai',quote:'DP kembali 100%.'},
  {by:'Pelanggan batal setelah pengerjaan dimulai',quote:'DP tidak kembali; draf yang sudah jadi tetap diserahkan.'},
  {by:'Bahan atau data pelanggan terlambat',quote:'Tenggat mundur sesuai lama keterlambatan, tanpa pengembalian dana.'}
 ];
@@ -58,8 +59,8 @@ export const faqs:[string,string][]=[
  ['Bagaimana memantau pesanan?','Buka halaman Cek pesanan, lalu isi kode pesanan dan 4 angka terakhir nomor WhatsApp. Di sana kamu bisa melihat status, mengirim bahan, membayar tagihan, serta mengunduh nota dan file hasil.'],
  ['Apakah data dan file saya aman?','File dan data hanya dipakai untuk pesananmu dan tidak dibagikan. Hasil kerja tidak dijadikan portofolio tanpa izin. File dan data dihapus paling lambat 30 hari setelah pesanan selesai, kecuali kamu meminta penyimpanan.'],
  ['Apakah ada biaya lain?','Biaya domain, hosting, API, server, dan layanan berbayar lainnya ditanggung pelanggan. Biaya kilat dan revisi tambahan mengikuti masing-masing katalog.'],
- ['Apa yang terjadi jika pesanan batal atau terlambat?','Jika kami batal sebelum pengerjaan, DP kembali 100%. Jika kami terlambat karena kesalahan kami, uang yang sudah dibayar kembali 100%. Jika pelanggan batal setelah pengerjaan dimulai, DP tidak kembali dan draf diserahkan. Jika bahan terlambat, tenggat mundur tanpa pengembalian dana.'],
- ['Bagaimana cara membatalkan pesanan?','Buka halaman Cek pesanan, lalu pilih pembatalan di bagian bawah dan tulis alasannya. Selama belum ada pembayaran, pesanan langsung dibatalkan tanpa biaya. Setelah DP dibayar, pembatalan diajukan kepada tim dan dijawab paling lambat 2 hari kerja. Dana yang disetujui untuk dikembalikan dikirim ke rekening asal paling lambat 7 hari.'],
+ ['Apa yang terjadi jika pesanan batal atau terlambat?','Jika pesanan batal sebelum pengerjaan dimulai, DP kembali 100%, siapa pun yang membatalkan. Jika kami terlambat karena kesalahan kami, uang yang sudah dibayar kembali 100%. Jika pelanggan batal setelah pengerjaan dimulai, DP tidak kembali dan draf diserahkan. Jika bahan terlambat, tenggat mundur tanpa pengembalian dana.'],
+ ['Bagaimana cara membatalkan pesanan?','Buka halaman Cek pesanan, lalu pilih pembatalan di bagian bawah dan tulis alasannya. Selama belum ada pembayaran, pesanan langsung dibatalkan tanpa biaya. Setelah DP dibayar, pembatalan diajukan kepada tim dan dijawab paling lambat 2 hari kerja. DP kembali 100% bila pengerjaan belum dimulai. Dana yang disetujui untuk dikembalikan dikirim ke rekening asal paling lambat 7 hari.'],
  ['Kapan bisa menghubungi studio?','Admin WhatsApp Semestra Studio melayani setiap hari pukul 09.00-21.00 WIB. Tautan chat tersedia di halaman Kontak dan permintaan penawaran.']
 ];
 const needs=[

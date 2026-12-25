@@ -3,8 +3,6 @@ import {maxFileBytes,removeMaterial,saveFile} from '../../../../lib/files';
 import {latestDraft,requireDraftOpen} from '../../../../lib/drafts';
 import {orderByCode,orderByKey,orderView,requireMaterialsOpen} from '../../../../lib/orders';
 
-export const runtime='nodejs';
-
 // Menghapus bahan atau lampiran revisi yang terunggah sebelum pelanggan menekan Kirim
 export const DELETE=route(async request=>{
   rateLimit(request,'upload',{perIp:40,total:300,windowMs:600_000});

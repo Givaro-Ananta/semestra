@@ -1,4 +1,5 @@
 'use client';
+import {checkPassword,passwordKey} from '../../lib/password';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {services} from '../../lib/content';
 import {itemLabel,jakartaDate,offerRow} from '../../lib/checkout';
@@ -80,7 +81,8 @@ function useSubmit(work:(fields:FormData,form:HTMLFormElement)=>Promise<string|v
 function Login({done}:{done:(user:AdminUser)=>void}){
  const [needCode,setNeedCode]=useState(false);
  const {busy,submit,message}=useSubmit(async fields=>{
-  const result=await api<{user?:AdminUser}>('admin/session/',{body:{username:fields.get('username'),password:fields.get('password'),code:fields.get('code')??''}});
+  const username=String(fields.get('username')),password=await passwordKey(username,String(fields.get('password')));
+  const result=await api<{user?:AdminUser}>('admin/session/',{body:{username,password,code:fields.get('code')??''}});
   if(result.user)done(result.user);else setNeedCode(true);
  });
  return <form className="admin-card" onSubmit={submit}>
@@ -93,9 +95,11 @@ function Login({done}:{done:(user:AdminUser)=>void}){
  </form>
 }
 
-const newPassword=(fields:FormData)=>{
- if(fields.get('next')!==fields.get('repeat'))throw new Error('Kedua kata sandi belum sama.');
- return fields.get('next');
+const newPassword=(fields:FormData,username:string)=>{
+ const next=String(fields.get('next'));
+ if(next!==fields.get('repeat'))throw new Error('Kedua kata sandi belum sama.');
+ checkPassword(username,next);
+ return passwordKey(username,next);
 };
 const PasswordFields=()=><>
  <label className="field">Kata sandi baru<input name="next" type="password" autoComplete="new-password" minLength={12} maxLength={200} required/></label>
@@ -103,7 +107,10 @@ const PasswordFields=()=><>
 </>;
 
 function Activate({token,done}:{token:string;done:(user:AdminUser)=>void}){
- const {busy,submit,message}=useSubmit(async fields=>done((await api<{user:AdminUser}>('admin/activate/',{body:{token,password:newPassword(fields)}})).user));
+ const {busy,submit,message}=useSubmit(async fields=>{
+  const {username}=await api<{username:string}>('admin/activate/',{body:{token}});
+  done((await api<{user:AdminUser}>('admin/activate/',{body:{token,password:await newPassword(fields,username)}})).user);
+ });
  return <form className="admin-card" onSubmit={submit}>
   <h1>Buat kata sandi</h1>
   <p>Minimal 12 karakter. Kata sandi ini hanya untukmu, jangan dibagikan ke anggota lain.</p>
@@ -227,9 +234,9 @@ function Export({expired}:{expired:(cause:unknown)=>string}){
 function Account({user,expired,update}:{user:AdminUser;expired:(cause:unknown)=>string;update:(user:AdminUser)=>void}){
  const [setup,setSetup]=useState<{secret:string;uri:string}|null>(null);
  // 403 di sini berarti kata sandi lama salah, sesi masih berlaku
- const start=useSubmit(async fields=>setSetup(await api('admin/account/',{body:{action:'start-code',password:fields.get('password')}})),expired);
+ const start=useSubmit(async fields=>setSetup(await api('admin/account/',{body:{action:'start-code',password:await passwordKey(user.username,String(fields.get('password')))}})),expired);
  const confirm=useSubmit(async fields=>{await api('admin/account/',{body:{action:'confirm-code',code:fields.get('code')}});setSetup(null);update({...user,twoFactor:true})},expired);
- const change=useSubmit(async (fields,form)=>{await api('admin/account/',{body:{action:'password',password:fields.get('password'),next:newPassword(fields)}});form.reset();return 'Kata sandi diganti. Perangkat lain sudah dikeluarkan.'},expired);
+ const change=useSubmit(async (fields,form)=>{await api('admin/account/',{body:{action:'password',password:await passwordKey(user.username,String(fields.get('password'))),next:await newPassword(fields,user.username)}});form.reset();return 'Kata sandi diganti. Perangkat lain sudah dikeluarkan.'},expired);
  return <div className="admin-form">
   <h1>Akun {user.name}</h1>
   <p>{user.role==='keuangan'?'Akun ini bisa memverifikasi pembayaran, menerbitkan invoice, dan membatalkan pesanan.':'Akun ini bisa mengelola pengerjaan. Pembayaran diverifikasi pemegang keuangan.'}</p>

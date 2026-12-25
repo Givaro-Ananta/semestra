@@ -2,8 +2,6 @@ import {exportCsv} from '../../../../lib/admin-orders';
 import {currentUser} from '../../../../lib/auth';
 import {route} from '../../../../lib/guard';
 
-export const runtime='nodejs';
-
 export const GET=route(request=>{
   currentUser(request);
   const params=new URL(request.url).searchParams,kind=params.get('jenis'),month=params.get('bulan');

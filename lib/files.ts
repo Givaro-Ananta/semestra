@@ -1,17 +1,16 @@
 import {randomBytes} from 'node:crypto';
-import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
-import {join} from 'node:path';
 import {RequestError} from './guard';
 import {notify} from './notices';
 import {isMethod,kindLabel,methodLabel,type InvoiceKind} from './order-view';
-import {dataDir,isSandbox,one,run,transaction} from './store';
+import {one,run,transaction} from './store';
 
 export const maxFileBytes=10_000_000;
 const maxRevisionFiles=3;
-const storageLimit=2_000_000_000;
+// Penyimpanan gratis dihitung 1 GB, sisanya untuk catatan pesanan
+const storageLimit=800_000_000;
 // Jatah bersama untuk bahan pesanan yang belum bayar DP, supaya orang iseng tidak memenuhi penyimpanan
-const earlyLimit=500_000_000;
-const folder=()=>join(dataDir(),'files-'+(isSandbox()?'sandbox':'production'));
+const earlyLimit=300_000_000;
+const partSize=1_500_000;
 
 const starts=(bytes:Buffer,...signature:number[])=>signature.every((value,index)=>bytes[index]===value);
 const office=(directory:string)=>(bytes:Buffer)=>starts(bytes,0x50,0x4b,3,4)&&bytes.includes('[Content_Types].xml')&&bytes.includes(directory)&&!bytes.includes('vbaProject.bin');
@@ -56,17 +55,32 @@ export function saveFile(order:{id:string;status:string},kind:string|null,encode
       notify(order.id,`Bukti ${kindLabel[invoice.kind]}${isMethod(method)?` lewat ${methodLabel[method]}`:''} masuk. Cocokkan dengan mutasi.`);
     }
     run('INSERT INTO events(orderId,at,actor,text) VALUES(?,?,?,?)',order.id,Date.now(),actor,`${kind==='bukti'?'Bukti bayar'+(isMethod(method)?` (${methodLabel[method]})`:''):draftId?'Lampiran revisi':'Bahan'} diunggah: ${name}`);
-    mkdirSync(folder(),{recursive:true,mode:0o700});
-    writeFileSync(join(folder(),id),bytes,{mode:0o600,flag:'wx'});
+    writeParts(id,bytes);
   });
 }
 
-export const readFile=(id:string)=>readFileSync(join(folder(),id));
+export function writeParts(id:string,bytes:Buffer){
+  for(let part=0;part*partSize<bytes.length;part++)run('INSERT INTO file_parts(fileId,part,data) VALUES(?,?,?)',id,part,new Uint8Array(bytes.subarray(part*partSize,(part+1)*partSize)).buffer);
+}
+
+const readPart=(id:string,part:number)=>one<{data:ArrayBuffer}>('SELECT data FROM file_parts WHERE fileId=? AND part=?',id,part)?.data;
+// Ukuran potongan kelipatan 3, jadi hasil base64-nya bisa langsung disambung
+export function fileBase64(id:string){
+  let result='';
+  for(let part=0,data=readPart(id,0);data;data=readPart(id,++part))result+=Buffer.from(data).toString('base64');
+  return result;
+}
 
 export function openFile(id:string){
-  const file=/^[a-f0-9]{32}$/.test(id)?one<{id:string;name:string}>('SELECT id,name FROM files WHERE id=?',id):undefined;
+  const file=/^[a-f0-9]{32}$/.test(id)?one<{name:string;size:number}>('SELECT name,size FROM files WHERE id=?',id):undefined;
   if(!file)throw new RequestError('File tidak ditemukan.',404);
-  return new Response(new Uint8Array(readFile(file.id)),{headers:{
+  // Dikirim per potong supaya file besar tidak memenuhi memori
+  let part=0;
+  const body=new ReadableStream({pull(controller){
+    const data=readPart(id,part++);
+    if(data)controller.enqueue(new Uint8Array(data));else controller.close();
+  }});
+  return new Response(body,{headers:{
     'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g,char=>'%'+char.charCodeAt(0).toString(16))}`,
     'Cache-Control':'no-store',
   }});
@@ -75,9 +89,4 @@ export function openFile(id:string){
 export function removeMaterial(orderId:string,id:string,draftId:number|null){
   if(!run("DELETE FROM files WHERE id=? AND orderId=? AND kind='bahan' AND (SELECT draftId FROM revision_files WHERE fileId=files.id) IS ?",id,orderId,draftId))throw new RequestError('File tidak ditemukan.',404);
   run('INSERT INTO events(orderId,at,actor,text) VALUES(?,?,?,?)',orderId,Date.now(),'Pelanggan',`Satu ${draftId?'lampiran revisi':'bahan'} dihapus sebelum dikirim.`);
-  removeFiles([id]);
-}
-
-export function removeFiles(ids:string[]){
-  for(const id of ids)rmSync(join(folder(),id),{force:true});
 }

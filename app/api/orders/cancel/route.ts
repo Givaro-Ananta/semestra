@@ -3,8 +3,6 @@ import {requestCancel,withdrawCancel} from '../../../../lib/cancel';
 import {closePayments,refreshOrder} from '../../../../lib/midtrans';
 import {orderByCode,orderByKey,orderView} from '../../../../lib/orders';
 
-export const runtime='nodejs';
-
 export const POST=route(async request=>{
   rateLimit(request,'cancel',{perIp:10,total:100,windowMs:600_000});
   const {id}=orderByKey(request);

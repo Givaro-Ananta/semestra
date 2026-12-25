@@ -1,28 +1,29 @@
-import {createHash,createHmac,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
-import {limitTarget,RequestError} from './guard';
+import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
+import {clientIp,limitTarget,RequestError} from './guard';
 import {one,run,transaction} from './store';
 import type {AdminUser} from './order-view';
 
 type UserRow={id:number;username:string;name:string;role:'keuangan'|'anggota';password:string|null;totp:string|null;totpPending:string|null;totpStep:number;active:number};
-const hour=3_600_000,secure=process.env.NODE_ENV==='production';
-const cookieName=secure?'__Host-semestra-admin':'semestra-admin';
-const cookie=(value:string,seconds:number)=>`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${seconds}${secure?'; Secure':''}`;
+const hour=3_600_000,cookieName='__Host-semestra-admin';
+const cookie=(value:string,seconds:number)=>`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${seconds}; Secure`;
 const sha256=(value:string)=>createHash('sha256').update(value).digest('hex');
 export const clearedCookie=cookie('',0);
 export const publicUser=({id,username,name,role,totp}:UserRow):AdminUser=>({id,username,name,role,twoFactor:Boolean(totp)});
 
-const derive=(password:string,salt:string)=>new Promise<Buffer>((resolve,reject)=>scrypt(password.normalize('NFKC'),salt,64,{N:2**15,r:8,p:3,maxmem:2**26},(error,key)=>error?reject(error):resolve(key)));
-async function hashPassword(password:string){
+// Browser mengirim kunci hasil PBKDF2 (lib/password.ts), di sini cukup satu sidik bergaram
+const isKey=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+const seal=(key:string,salt:string)=>createHmac('sha256',salt).update(key).digest();
+function hashPassword(key:string){
   const salt=randomBytes(16).toString('hex');
-  return `${salt}$${(await derive(password,salt)).toString('hex')}`;
+  return `${salt}$${seal(key,salt).toString('hex')}`;
 }
-const blank=`${'0'.repeat(32)}$${'0'.repeat(128)}`;
-async function matches(password:string,stored:string|null){
+const blank=`${'0'.repeat(32)}$${'0'.repeat(64)}`;
+function matches(key:unknown,stored:string|null){
   const [salt,hash]=(stored??blank).split('$');
-  return timingSafeEqual(await derive(password,salt),Buffer.from(hash,'hex'))&&stored!==null;
+  return timingSafeEqual(seal(isKey(key)?key:'',salt),Buffer.from(hash,'hex'))&&stored!==null;
 }
-function checkStrength(password:unknown,username:string):asserts password is string{
-  if(typeof password!=='string'||password.length<12||password.length>200||password.toLowerCase().includes(username))throw new RequestError('Kata sandi minimal 12 karakter dan tidak memuat nama pengguna.',400);
+function requireKey(key:unknown):asserts key is string{
+  if(!isKey(key))throw new RequestError('Kata sandi belum diolah browser. Muat ulang halaman lalu coba lagi.',400);
 }
 
 const base32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -52,11 +53,13 @@ function openSession(user:UserRow){
   return cookie(token,12*3600);
 }
 
-export async function login(body:Record<string,unknown>){
-  const username=typeof body.username==='string'?body.username.trim().toLowerCase().slice(0,40):'',password=typeof body.password==='string'?body.password.slice(0,200):'';
-  limitTarget('login',username,10,hour/4);
-  const user=one<UserRow>('SELECT * FROM users WHERE username=? AND active=1',username);
-  if(!await matches(password,user?.password??null)||!user)throw new RequestError('Nama pengguna atau kata sandi salah.',401);
+export function login(request:Request,body:Record<string,unknown>){
+  const username=typeof body.username==='string'?body.username.trim().toLowerCase().slice(0,40):'';
+  // Per alamat lebih ketat, supaya orang lain tidak bisa mengunci akun tim dari luar
+  const user=one<UserRow>('SELECT * FROM users WHERE username=? AND active=1',username),known=Boolean(user);
+  limitTarget('login',`${username}@${clientIp(request)}`,10,hour/4,known);
+  limitTarget('login',username,60,hour/4,known);
+  if(!matches(body.password,user?.password??null)||!user)throw new RequestError('Nama pengguna atau kata sandi salah.',401);
   if(user.totp){
     if(!body.code)return {needCode:true as const};
     if(!useCode(user,user.totp,body.code))throw new RequestError('Kode verifikasi salah atau sudah dipakai.',401);
@@ -86,12 +89,14 @@ export function logout(request:Request){
   if(hash)run('DELETE FROM sessions WHERE hash=?',hash);
 }
 
-export async function activate(body:Record<string,unknown>){
+export function activate(body:Record<string,unknown>){
   const token=typeof body.token==='string'?body.token:'';
   const user=/^[a-f0-9]{64}$/.test(token)?one<UserRow>('SELECT * FROM users WHERE setupHash=? AND setupUntil>? AND active=1',sha256(token),Date.now()):undefined;
   if(!user)throw new RequestError('Tautan aktivasi salah atau sudah kedaluwarsa. Minta tautan baru.',400);
-  checkStrength(body.password,user.username);
-  const password=await hashPassword(body.password);
+  // Browser perlu nama penggunanya untuk mengolah kata sandi
+  if(body.password===undefined)return {username:user.username};
+  requireKey(body.password);
+  const password=hashPassword(body.password);
   return transaction(()=>{
     if(!run('UPDATE users SET password=?,setupHash=NULL,setupUntil=0,totp=NULL,totpPending=NULL WHERE id=? AND setupHash=?',password,user.id,sha256(token)))throw new RequestError('Tautan aktivasi sudah dipakai.',400);
     run('DELETE FROM sessions WHERE userId=?',user.id);
@@ -99,22 +104,22 @@ export async function activate(body:Record<string,unknown>){
   });
 }
 
-export async function updateAccount(user:UserRow,body:Record<string,unknown>){
+export function updateAccount(user:UserRow,body:Record<string,unknown>){
   limitTarget('account',user.username,20,hour/4);
   if(body.action==='confirm-code'){
     if(!user.totpPending||!useCode(user,user.totpPending,body.code))throw new RequestError('Kode belum cocok. Periksa jam di HP, lalu coba kode berikutnya.',400);
     run('UPDATE users SET totp=totpPending,totpPending=NULL WHERE id=?',user.id);
     return {twoFactor:true};
   }
-  if(!await matches(typeof body.password==='string'?body.password.slice(0,200):'',user.password))throw new RequestError('Kata sandi saat ini salah.',403);
+  if(!matches(body.password,user.password))throw new RequestError('Kata sandi saat ini salah.',403);
   if(body.action==='start-code'){
     const secret=encodeBase32(randomBytes(20));
     run('UPDATE users SET totpPending=? WHERE id=?',secret,user.id);
     return {secret,uri:`otpauth://totp/Semestra%20Studio:${user.username}?secret=${secret}&issuer=Semestra%20Studio`};
   }
   if(body.action==='password'){
-    checkStrength(body.next,user.username);
-    const password=await hashPassword(body.next);
+    requireKey(body.next);
+    const password=hashPassword(body.next);
     run('UPDATE users SET password=? WHERE id=?',password,user.id);
     run('DELETE FROM sessions WHERE userId=?',user.id);
     return {cookie:openSession(user)};

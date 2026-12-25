@@ -46,7 +46,7 @@ export function CancelForm({order,orderKey,update}:Shared){
   <p>{mode==='langsung'?'Belum ada pembayaran, jadi pesanan bisa langsung dibatalkan tanpa biaya. Pesanan yang sudah dibatalkan tidak bisa dibuka kembali.':
    lateReason?'Tim memeriksa penyebabnya paling lambat 2 hari kerja. Bila keterlambatan berasal dari kami, uang yang sudah dibayar kembali 100%. Bila bahan darimu yang terlambat, tenggat mundur tanpa pengembalian dana.':
    workStages.includes(order.status)?'Pengerjaan sudah dimulai. Bila pembatalan disetujui, DP tidak kembali dan draf yang sudah jadi tetap diserahkan. Tim menjawab paling lambat 2 hari kerja.':
-   'Pengerjaan belum dimulai. Tim menjawab paling lambat 2 hari kerja, sekaligus menyampaikan jumlah DP yang dikembalikan.'}</p>
+   'Pengerjaan belum dimulai. Bila pembatalan disetujui, DP kembali 100%. Tim menjawab paling lambat 2 hari kerja.'}</p>
   <label className="field">Alasan<textarea name="reason" rows={3} minLength={5} maxLength={300} required/></label>
   <label className="check"><input type="checkbox" name="consent" required/>Saya sudah membaca dan menyetujui ketentuan di atas.</label>
   {error&&<p role="alert">{error}</p>}

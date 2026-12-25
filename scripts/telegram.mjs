@@ -1,7 +1,7 @@
 // Menyambungkan grup Telegram tim, lihat docs/NOTIFIKASI.md
 import {existsSync} from 'node:fs';
 
-for(const file of ['.env.local','.env'])if(existsSync(file))process.loadEnvFile(file);
+if(existsSync('.env.produksi'))process.loadEnvFile('.env.produksi');
 const token=process.env.TELEGRAM_BOT_TOKEN?.trim()??'',chat=process.env.TELEGRAM_CHAT_ID?.trim()??'';
 
 async function call(method,body={}){
@@ -15,7 +15,7 @@ async function call(method,body={}){
 }
 
 try{
-  if(!/^\d{5,}:[\w-]{30,}$/.test(token))throw new Error('Isi TELEGRAM_BOT_TOKEN di .env.local dengan token dari BotFather.');
+  if(!/^\d{5,}:[\w-]{30,}$/.test(token))throw new Error('Isi TELEGRAM_BOT_TOKEN di .env.produksi dengan token dari BotFather.');
   const bot=await call('getMe');
   if(chat){
     await call('sendMessage',{chat_id:chat,text:'Notifikasi Semestra Studio aktif. Pesanan baru akan muncul di grup ini.'});
@@ -27,7 +27,7 @@ try{
       if(found&&found.type!=='private')groups.set(update.message?.migrate_to_chat_id??found.id,found.title);
     }
     if(!groups.size)throw new Error(`Grup belum ditemukan. Masukkan @${bot.username} ke grup tim, kirim /mulai@${bot.username} di grup itu, lalu jalankan lagi.`);
-    console.log('Salin baris grup yang benar ke .env.local, lalu jalankan perintah ini sekali lagi:');
+    console.log('Salin baris grup yang benar ke .env.produksi, lalu jalankan perintah ini sekali lagi:');
     for(const [id,title] of groups)console.log(`TELEGRAM_CHAT_ID=${id}   (${title})`);
   }
 }catch(error){

@@ -2,7 +2,7 @@ import {createHmac} from 'node:crypto';
 import {itemLabel,jakartaDate} from './checkout';
 import {pendingCancel,refundDue,refundPaidAt} from './cancel';
 import {money} from './content';
-import {readFile} from './files';
+import {fileBase64} from './files';
 import {orderByCode,orderView,parseItems,type OrderRow} from './orders';
 import {beforeWork,formatTime,kindLabel,payLabel,payState,statusText,type InvoiceKind,type OrderStatus,type OrderView,type SyncState} from './order-view';
 import {all,isSandbox,one,run} from './store';
@@ -12,7 +12,7 @@ type Cell=string|number|Link;
 type Table={sheet:string;head:string[];rows:Cell[][];replace?:boolean};
 type Reply={ok:boolean;error?:string;url?:string;sheet?:string};
 type Queue={orderId:string;version:number;tries:number};
-const shared=globalThis as typeof globalThis&{semestraSync?:boolean;semestraSyncTimer?:NodeJS.Timeout};
+let busy=false;
 
 // Alamat dikunci ke Google supaya data pelanggan tidak terkirim ke tempat lain
 function connection(){
@@ -100,11 +100,11 @@ async function pushOrder(code:string){
   if(row.purgedAt)await send({action:'remove',code,trial});
   // Bahan dan lampiran revisi disalin ke Drive setelah pelanggan menekan Kirim, karena sebelumnya masih bisa dihapus
   const settled=orderView(row).materialsSent||!beforeWork.includes(row.status);
-  const waiting=all<{id:string;name:string;kind:string;invoice:InvoiceKind|null;draft:string|null}>('SELECT f.id,f.name,f.kind,i.kind AS invoice,d.status AS draft FROM files f LEFT JOIN revision_files r ON r.fileId=f.id LEFT JOIN drafts d ON d.id=r.draftId LEFT JOIN file_meta m ON m.fileId=f.id LEFT JOIN invoices i ON i.id=m.invoiceId WHERE f.orderId=? AND m.driveUrl IS NULL ORDER BY f.createdAt',code)
+  const waiting=all<{id:string;name:string;kind:string;invoice:InvoiceKind|null;draft:string|null}>('SELECT f.id,f.name,f.kind,i.kind AS invoice,d.status AS draft FROM files f LEFT JOIN revision_files r ON r.fileId=f.id LEFT JOIN drafts d ON d.id=r.draftId LEFT JOIN file_meta m ON m.fileId=f.id LEFT JOIN invoices i ON i.id=m.invoiceId WHERE f.orderId=? AND m.driveUrl IS NULL AND EXISTS(SELECT 1 FROM file_parts p WHERE p.fileId=f.id) ORDER BY f.createdAt',code)
     .filter(file=>file.kind==='bukti'||(file.draft?file.draft!=='menunggu':settled));
   for(const file of waiting){
     const label=file.invoice?'Bukti '+kindLabel[file.invoice]:file.draft?'Lampiran revisi':'Bahan';
-    const {url}=await send({action:'file',code,trial,name:`${label} ${file.id.slice(0,8)} - ${file.name}`,data:readFile(file.id).toString('base64')});
+    const {url}=await send({action:'file',code,trial,name:`${label} ${file.id.slice(0,8)} - ${file.name}`,data:fileBase64(file.id)});
     // Berkas bisa terhapus selama pengiriman, sehingga baris filenya dicek lagi
     if(url)run('INSERT INTO file_meta(fileId,driveUrl) SELECT id,? FROM files WHERE id=? ON CONFLICT(fileId) DO UPDATE SET driveUrl=excluded.driveUrl',url,file.id);
   }
@@ -116,11 +116,11 @@ async function pushOrder(code:string){
 }
 
 export async function syncOrders(){
-  if(shared.semestraSync||!connection())return;
-  shared.semestraSync=true;
+  if(busy||!connection())return;
+  busy=true;
   try{
     run('INSERT OR IGNORE INTO sync(orderId) SELECT id FROM orders');
-    const queue=all<Queue>('SELECT orderId,version,tries FROM sync WHERE sent<version AND nextAt<=? ORDER BY nextAt,rowid LIMIT 20',Date.now());
+    const queue=all<Queue>('SELECT orderId,version,tries FROM sync WHERE sent<version AND nextAt<=? ORDER BY nextAt,rowid LIMIT 5',Date.now());
     for(const {orderId,version,tries} of queue){
       try{
         await pushOrder(orderId);
@@ -133,14 +133,11 @@ export async function syncOrders(){
       }
     }
   }catch(error){console.error('Sinkronisasi Google gagal:',error)}
-  finally{shared.semestraSync=false}
+  finally{busy=false}
 }
 
-export function startSync(){
-  clearInterval(shared.semestraSyncTimer);
-  shared.semestraSyncTimer=setInterval(()=>void syncOrders(),5000);
-  shared.semestraSyncTimer.unref();
-}
+// Waktu pengiriman berikutnya, null bila antrean kosong
+export const nextSync=()=>connection()?one<{at:number|null}>('SELECT MIN(nextAt) AS at FROM sync WHERE sent<version')!.at:null;
 
 export function syncState():SyncState{
   const read=(name:string)=>one<{value:string}>('SELECT value FROM settings WHERE name=?',name)?.value??null;

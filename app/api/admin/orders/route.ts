@@ -4,8 +4,6 @@ import {readJson,reply,RequestError,route} from '../../../../lib/guard';
 import {refreshOrder} from '../../../../lib/midtrans';
 import {orderByCode} from '../../../../lib/orders';
 
-export const runtime='nodejs';
-
 function detail(code:string){
   const order=orderByCode(code);
   if(!order)throw new RequestError('Pesanan tidak ditemukan.',404);

@@ -16,7 +16,7 @@ Cukup dikerjakan satu orang.
 
 1. Buat grup Telegram berisi kalian bertiga.
 2. Di Telegram, buka **@BotFather** (yang bercentang biru), kirim `/newbot`, lalu ikuti petunjuknya. BotFather memberikan token.
-3. Tempel token itu ke `TELEGRAM_BOT_TOKEN=` di berkas `.env.local`. Token sama seperti kata sandi, jadi jangan dikirim lewat chat atau GitHub.
+3. Tempel token itu ke `TELEGRAM_BOT_TOKEN=` di berkas `.env.produksi`. Token sama seperti kata sandi, jadi jangan dikirim lewat chat atau GitHub.
 4. Masukkan bot ke grup tim, lalu kirim `/mulai@nama_bot` di grup itu.
 5. Di folder website, jalankan:
 
@@ -24,12 +24,12 @@ Cukup dikerjakan satu orang.
 npm run notifikasi
 ```
 
-6. Salin baris `TELEGRAM_CHAT_ID=...` yang muncul ke `.env.local`, lalu jalankan perintah yang sama sekali lagi. Pesan uji masuk ke grup.
-7. Mulai ulang website.
+6. Salin baris `TELEGRAM_CHAT_ID=...` yang muncul ke `.env.produksi`, lalu jalankan perintah yang sama sekali lagi. Pesan uji masuk ke grup.
+7. Jalankan `npm run deploy` supaya website memakai pengaturan baru.
 
-Komputer atau server yang menjalankan website harus menyala, karena dari sanalah notifikasi dikirim. Pemberitahuan yang gagal dikirim diulang otomatis sampai 24 jam.
+Notifikasi dikirim dari Cloudflare, jadi komputer kalian boleh mati. Pemberitahuan yang gagal dikirim diulang otomatis sampai 24 jam.
 
-Setelah website online, isi `SITE_URL` dengan alamatnya supaya setiap pesan memuat tautan ke pesanannya di halaman admin.
+Isi `SITE_URL` di `.env.produksi` dengan alamat website supaya setiap pesan memuat tautan ke pesanannya di halaman admin.
 
 ## Email bertiga
 

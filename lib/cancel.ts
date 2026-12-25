@@ -4,7 +4,7 @@ import {teamLate,workdaysAfter} from './lateness';
 import {notify} from './notices';
 import {log,orderByCode,paidTotal,text,type OrderRow} from './orders';
 import {all,one,run,transaction} from './store';
-import {sentence} from './order-view';
+import {beforeWork,sentence} from './order-view';
 import type {CancelKind,CancelState,CancelView,OrderStatus} from './order-view';
 
 type Row={id:number;orderId:string;kind:CancelKind;stage:OrderStatus;reason:string;status:CancelView['status'];answer:string|null;createdAt:number;answeredAt:number|null;refundedAt:number|null};
@@ -77,7 +77,7 @@ export function withdrawCancel(code:string){
 // Pihak yang batal atau terlambat menentukan pengembaliannya, sesuai ketentuan layanan
 export function refundFor(order:OrderRow,kind:CancelKind,value:unknown){
   const paid=paidTotal(order.id);
-  if(kind!=='pelanggan')return paid;
+  if(kind!=='pelanggan'||beforeWork.includes(order.status))return paid;
   if(typeof value!=='number'||!Number.isSafeInteger(value)||value<0||value>paid)throw new RequestError(`Pengembalian dana harus antara Rp0 dan ${money(paid)}.`,400);
   return value;
 }

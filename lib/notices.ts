@@ -5,7 +5,7 @@ import type {NoticeState,NoticeView} from './order-view';
 // Isinya nomor pesanan dan jasa saja, tanpa nama atau kontak pelanggan.
 type Row={id:number;orderId:string;text:string;tries:number};
 type Reply={ok?:boolean;description?:string;parameters?:{retry_after?:number;migrate_to_chat_id?:number}};
-const shared=globalThis as typeof globalThis&{semestraNotice?:boolean;semestraNoticeTimer?:NodeJS.Timeout};
+let busy=false;
 const day=86_400_000;
 
 export const notify=(orderId:string,text:string)=>run('INSERT INTO notices(orderId,at,text) VALUES(?,?,?)',orderId,Date.now(),text);
@@ -27,8 +27,8 @@ function adminLink(orderId:string){
 
 export async function sendNotices(){
   const target=telegram();
-  if(shared.semestraNotice||!target)return;
-  shared.semestraNotice=true;
+  if(busy||!target)return;
+  busy=true;
   try{
     // Yang lebih dari sehari tidak dikirim lagi supaya grup tidak kebanjiran saat baru disambungkan
     const waiting=all<Row>('SELECT id,orderId,text,tries FROM notices WHERE sentAt IS NULL AND at>? AND nextAt<=? ORDER BY id LIMIT 10',Date.now()-day,Date.now());
@@ -48,14 +48,10 @@ export async function sendNotices(){
       break;
     }
   }catch(error){console.error('Pemberitahuan gagal:',(error as Error).name)}
-  finally{shared.semestraNotice=false}
+  finally{busy=false}
 }
 
-export function startNotices(){
-  clearInterval(shared.semestraNoticeTimer);
-  shared.semestraNoticeTimer=setInterval(()=>void sendNotices(),4000);
-  shared.semestraNoticeTimer.unref();
-}
+export const nextNotice=()=>telegram()?one<{at:number|null}>('SELECT MIN(nextAt) AS at FROM notices WHERE sentAt IS NULL AND at>?',Date.now()-day)!.at:null;
 
 export const clearNotices=(now:number)=>run('DELETE FROM notices WHERE at<?',now-30*day);
 

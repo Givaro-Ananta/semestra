@@ -2,8 +2,6 @@ import {rateLimit,readJson,reply,route} from '../../../lib/guard';
 import {createOrder,orderByCode,orderByKey,orderView} from '../../../lib/orders';
 import {refreshOrder} from '../../../lib/midtrans';
 
-export const runtime='nodejs';
-
 export const GET=route(async request=>{
   rateLimit(request,'order',{perIp:120,total:1200,windowMs:60_000});
   const order=orderByKey(request);

@@ -21,7 +21,7 @@ async function midtrans(path:string,body?:object){
   const {key,origin}=midtransConfig();
   try{
     const response=await fetch(origin+path,{
-      method:body?'POST':'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4500),
+      method:body?'POST':'GET',redirect:'manual',signal:AbortSignal.timeout(4500),
       headers:{Authorization:`Basic ${Buffer.from(`${key}:`).toString('base64')}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},
       body:body?JSON.stringify(body):undefined,
     });
@@ -135,24 +135,20 @@ export async function closePayments(orderId:string){
 }
 
 // Mengecek ulang pembayaran yang belum pasti, untuk notifikasi yang tidak sampai dan pembatalan yang gagal
-const shared=globalThis as typeof globalThis&{semestraPaymentTimer?:ReturnType<typeof setInterval>;semestraPayment?:boolean};
+let busy=false;
 export async function checkPayments(){
-  if(shared.semestraPayment||!process.env.MIDTRANS_SERVER_KEY?.trim())return;
-  shared.semestraPayment=true;
+  if(busy||!process.env.MIDTRANS_SERVER_KEY?.trim())return;
+  busy=true;
   try{
     // Tiap menit pada hari pertama, lalu tiap jam
     const now=Date.now(),due=all<Payment&{closed:number}>(`SELECT p.*,i.status<>'open' AS closed FROM payments p JOIN invoices i ON i.id=p.invoiceId
       WHERE p.status IN ('creating','pending') AND p.checkedAt<?-CASE WHEN p.createdAt>? THEN 60000 ELSE 3600000 END ORDER BY p.checkedAt LIMIT 10`,now,now-86_400_000);
     for(const payment of due)await (payment.closed?closePayment(payment):refresh(payment));
   }catch(error){console.error('Pengecekan pembayaran gagal:',error)}
-  finally{shared.semestraPayment=false}
+  finally{busy=false}
 }
 
-export function startPayments(){
-  clearInterval(shared.semestraPaymentTimer);
-  shared.semestraPaymentTimer=setInterval(()=>void checkPayments(),15_000);
-  shared.semestraPaymentTimer.unref();
-}
+export const nextPayment=()=>process.env.MIDTRANS_SERVER_KEY?.trim()?one<{at:number|null}>("SELECT MIN(checkedAt+CASE WHEN createdAt>? THEN 60000 ELSE 3600000 END) AS at FROM payments WHERE status IN ('creating','pending')",Date.now()-86_400_000)!.at:null;
 
 function signedByMidtrans({order_id,status_code,gross_amount,signature_key}:Record<string,unknown>){
   const key=process.env.MIDTRANS_SIGNATURE_KEY?.trim()||midtransConfig().key;

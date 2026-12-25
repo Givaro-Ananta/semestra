@@ -48,3 +48,10 @@ Thumbs.db
 /public/images/semestra-*.png
 !/public/images/semestra-logo-final.png
 !/public/images/semestra-logo-final-transparent.png
+
+# Cadangan data pelanggan
+/cadangan/
+
+# Cloudflare
+.wrangler/
+.dev.vars*

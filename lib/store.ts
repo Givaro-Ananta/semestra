@@ -1,29 +1,32 @@
-import {mkdirSync} from 'node:fs';
-import {join} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {schema} from './schema.mjs';
 
-export const isSandbox=()=>process.env.MIDTRANS_MODE!=='production';
-export const dataDir=()=>process.env.SEMESTRA_DATA_DIR||join(/*turbopackIgnore: true*/ process.cwd(),'.data');
-const shared=globalThis as typeof globalThis&{semestraDb?:DatabaseSync;semestraSchema?:string};
+type Value=string|number|null|ArrayBuffer;
+type Storage={sql:{exec(sql:string,...values:Value[]):{toArray():unknown[];rowsWritten:number}};transactionSync<T>(work:()=>T):T};
 
-export function store(){
-  // Skema dijalankan lagi bila berubah saat server pengembangan masih menyala
-  if(shared.semestraDb&&shared.semestraSchema===schema)return shared.semestraDb;
-  mkdirSync(dataDir(),{recursive:true,mode:0o700});
-  const db=shared.semestraDb??new DatabaseSync(join(dataDir(),`semestra-${isSandbox()?'sandbox':'production'}.sqlite`));
-  db.exec(schema);
-  shared.semestraSchema=schema;
-  return shared.semestraDb=db;
+// Database hidup di dalam satu Durable Object, dipasang oleh worker/index.ts
+let storage:Storage,written=0;
+
+export const isSandbox=()=>process.env.MIDTRANS_MODE!=='production';
+
+export function openStore(target:Storage){
+  storage=target;
+  storage.sql.exec(schema);
 }
 
-export const one=<T>(sql:string,...values:(string|number|null)[])=>store().prepare(sql).get(...values) as T|undefined;
-export const all=<T>(sql:string,...values:(string|number|null)[])=>store().prepare(sql).all(...values) as T[];
-export const run=(sql:string,...values:(string|number|null)[])=>Number(store().prepare(sql).run(...values).changes);
+export const all=<T>(sql:string,...values:Value[])=>storage.sql.exec(sql,...values).toArray() as T[];
+export const one=<T>(sql:string,...values:Value[])=>all<T>(sql,...values)[0];
+export function run(sql:string,...values:Value[]){
+  const result=storage.sql.exec(sql,...values);
+  result.toArray();
+  written+=result.rowsWritten;
+  return one<{count:number}>('SELECT changes() AS count').count;
+}
 
-export function transaction<T>(work:()=>T):T{
-  const db=store();
-  db.exec('BEGIN IMMEDIATE');
-  try{const result=work();db.exec('COMMIT');return result}
-  catch(error){db.exec('ROLLBACK');throw error}
+export const transaction=<T>(work:()=>T):T=>storage.transactionSync(work);
+
+// Jumlah baris yang ditulis sejak terakhir ditanya
+export function takeWritten(){
+  const result=written;
+  written=0;
+  return result;
 }

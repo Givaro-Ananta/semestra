@@ -97,8 +97,8 @@ function CancelAnswer({order,finance,run}:{order:AdminOrder;finance:boolean;run:
   <p className="preserve-lines"><strong>Alasan:</strong> {last.reason}</p>
   {!finance?<Waiting>Bahas di grup tim. Jawabannya dikirim oleh pemegang keuangan.</Waiting>:<>
    <form className="stack" onSubmit={event=>{event.preventDefault();const fields=new FormData(event.currentTarget);void run({action:'cancel-answer',approve:true,refund:number(fields,'refund'),note:fields.get('note')})}}>
-    <p>{!order.paid?'Belum ada uang yang diterima. Bila ada bukti bayar, cocokkan dulu di bawah.':last.kind==='terlambat'?`Bila disetujui, seluruh pembayaran ${money(order.paid)} dikembalikan. Pastikan keterlambatannya bukan karena menunggu bahan, jawaban draf, atau pembayaran dari pelanggan.`:started?'Pengerjaan sudah dimulai, jadi menurut ketentuan DP tidak kembali dan draf diserahkan.':'Pengerjaan belum dimulai. Sepakati di tim berapa DP yang dikembalikan.'}</p>
-    {order.paid>0&&last.kind==='pelanggan'&&<label className="field">Dana yang dikembalikan (Rp), maksimal {money(order.paid)}<input name="refund" type="number" min={0} max={order.paid} defaultValue={started?0:undefined} required/></label>}
+    <p>{!order.paid?'Belum ada uang yang diterima. Bila ada bukti bayar, cocokkan dulu di bawah.':last.kind==='terlambat'?`Bila disetujui, seluruh pembayaran ${money(order.paid)} dikembalikan. Pastikan keterlambatannya bukan karena menunggu bahan, jawaban draf, atau pembayaran dari pelanggan.`:started?'Pengerjaan sudah dimulai, jadi menurut ketentuan DP tidak kembali dan draf diserahkan.':'Pengerjaan belum dimulai. Seluruh pembayaran '+money(order.paid)+' dikembalikan.'}</p>
+    {order.paid>0&&started&&last.kind==='pelanggan'&&<label className="field">Dana yang dikembalikan (Rp), maksimal {money(order.paid)}<input name="refund" type="number" min={0} max={order.paid} defaultValue={0} required/></label>}
     <label className="field">Pesan untuk pelanggan (opsional)<input name="note" maxLength={300}/></label>
     <button className="solid-link">Setujui pembatalan</button>
    </form>
@@ -107,13 +107,13 @@ function CancelAnswer({order,finance,run}:{order:AdminOrder;finance:boolean;run:
  </section>
 }
 
-const CancelFields=({paid}:{paid:number})=>{
+const CancelFields=({paid,started}:{paid:number;started:boolean})=>{
  const [kind,setKind]=useState('studio');
  return <>
   <label className="field">Penyebab<select name="kind" value={kind} onChange={event=>setKind(event.target.value)}><option value="studio">Dibatalkan Semestra Studio</option><option value="terlambat">Terlambat karena kesalahan kita</option><option value="pelanggan">Diminta pelanggan lewat chat</option></select></label>
-  <p>{!paid?'Belum ada pembayaran yang perlu dikembalikan.':kind==='pelanggan'?'Bila pengerjaan sudah dimulai, DP tidak kembali dan draf diserahkan.':`Seluruh pembayaran ${money(paid)} dikembalikan.`}</p>
+  <p>{!paid?'Belum ada pembayaran yang perlu dikembalikan.':kind==='pelanggan'&&started?'Pengerjaan sudah dimulai, jadi DP tidak kembali dan draf yang sudah jadi diserahkan.':`Seluruh pembayaran ${money(paid)} dikembalikan.`}</p>
   <label className="field">Alasan, terlihat pelanggan<input name="reason" maxLength={300} required/></label>
-  {paid>0&&kind==='pelanggan'&&<label className="field">Dana yang dikembalikan (Rp), maksimal {money(paid)}<input name="refund" type="number" min={0} max={paid} required/></label>}
+  {paid>0&&started&&kind==='pelanggan'&&<label className="field">Dana yang dikembalikan (Rp), maksimal {money(paid)}<input name="refund" type="number" min={0} max={paid} defaultValue={0} required/></label>}
  </>
 };
 
@@ -288,7 +288,7 @@ function Others({order,members,finance,run}:{order:AdminOrder;members:Member[];f
   {finance&&beforeFinal&&order.extras.map((extra,index)=><div key={index}>{Panel({title:`Hapus biaya ${extra.label}, ${money(extra.amount)}`,button:'Hapus biaya',submit:()=>run({action:'extra-remove',index,label:extra.label})})}</div>)}
   {!isClosed&&Panel({title:'Ubah tenggat',button:'Simpan tenggat',submit:fields=>run({action:'deadline',deadline:fields.get('deadline'),note:fields.get('note')}),children:<><label className="field">Tenggat baru<input name="deadline" type="date" min={jakartaDate()} required/></label><label className="field">Alasan, terlihat pelanggan<input name="note" maxLength={200} placeholder="Misalnya bahan diterima 12 Januari" required/></label></>})}
   {Panel({title:order.keepData?'Hapus data otomatis lagi':'Simpan data lebih lama',button:order.keepData?'Aktifkan penghapusan otomatis':'Simpan data',submit:()=>run({action:'keep',value:!order.keepData}),children:<p>{order.keepData?'Data kembali dihapus 30 hari setelah pesanan ditutup.':'Pakai hanya bila pelanggan memintanya.'}</p>})}
-  {finance&&!isClosed&&order.status!=='terdaftar'&&order.cancel.last?.status!=='menunggu'&&Panel({title:'Batalkan pesanan',button:'Batalkan pesanan',submit:fields=>run({action:'cancel',kind:fields.get('kind'),reason:fields.get('reason'),refund:number(fields,'refund')}),children:<CancelFields paid={order.paid}/>})}
+  {finance&&!isClosed&&order.status!=='terdaftar'&&order.cancel.last?.status!=='menunggu'&&Panel({title:'Batalkan pesanan',button:'Batalkan pesanan',submit:fields=>run({action:'cancel',kind:fields.get('kind'),reason:fields.get('reason'),refund:number(fields,'refund')}),children:<CancelFields paid={order.paid} started={workStages.includes(order.status)}/>})}
   {finance&&isClosed&&Panel({title:'Hapus data pelanggan sekarang',button:'Hapus permanen',submit:()=>run({action:'erase'}),children:<><p>Nama, kontak, rincian, riwayat, dan file dihapus permanen. Nomor invoice dan nominal tetap ada untuk pembukuan.</p><label className="check"><input type="checkbox" required/>Saya paham data ini tidak bisa dikembalikan.</label></>})}
  </div></section>
 }
